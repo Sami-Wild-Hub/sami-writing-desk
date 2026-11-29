@@ -70,7 +70,8 @@ test('cells edit in place, keyboard moves like a spreadsheet, rows and statuses 
   await expect(cell(root, 1, '埋设章节')).toBeFocused();
   await page.keyboard.type('C2P5-6'); await page.keyboard.press('Tab');
   await expect.poll(async () => (await savedRows(db)).map(r => r.author['埋设章节'])).toEqual(['C2', 'C2P5-6', 'C2P5-6']);
-  // Arrow keys leave a cell at its edges; Alt+digit sets the row's status; 不需要 archives it out of the default view.
+  // Arrow keys leave a cell at its edges; Alt+digit sets the row's status; 不需要 archives it out of the default view,
+  // but only after a reload, so the row's other cells can still be filled in right after marking it.
   await cell(root, 1, '备注').focus();
   await page.keyboard.press('ArrowUp');
   await expect(cell(root, 0, '备注')).toBeFocused();
@@ -79,17 +80,22 @@ test('cells edit in place, keyboard moves like a spreadsheet, rows and statuses 
   await page.keyboard.press('ArrowDown');
   await expect(cell(root, 1, '备注')).toBeFocused();
   await page.keyboard.press('Alt+3');
-  await expect(root.locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByText('刷新后按当前筛选隐藏')).toBeVisible();
+  await expect(root.locator('tbody tr')).toHaveCount(3);
   await expect(cell(root, 1, '备注')).toBeFocused();
-  await expect.poll(async () => (await savedRows(db)).map(r => r.author['是否已收'])).toEqual(['', '不需要', '']);
+  await page.keyboard.type('Archived note'); await page.keyboard.press('Tab');
+  await expect.poll(async () => (await savedRows(db)).map(r => [r.author['是否已收'], r.author['备注']])).toEqual([['', ''], ['不需要', 'Archived note'], ['', '']]);
   expect((await savedRows(db)).length).toBe(3);
-  // The status cell takes plain digits too.
+  await page.reload();
+  await expect(root.locator('tbody tr')).toHaveCount(2);
+  // The status cell takes plain digits too; changing the status filter drops the rows kept in view.
   await cell(root, 1, '是否已收').focus();
   await page.keyboard.press('1');
-  await expect(root.locator('tbody tr')).toHaveCount(1);
+  await expect(root.locator('tbody tr')).toHaveCount(2);
   await root.getByLabel('按是否已收筛选').selectOption('不需要');
   await expect(root.locator('tbody tr')).toHaveCount(1);
   await root.getByLabel('按是否已收筛选').selectOption(OPEN);
+  await expect(root.locator('tbody tr')).toHaveCount(1);
   // Esc puts back the cell's saved text.
   await cell(root, 0, '备注').fill('typo');
   await page.keyboard.press('Escape');
