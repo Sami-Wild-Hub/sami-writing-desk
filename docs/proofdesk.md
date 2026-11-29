@@ -25,7 +25,7 @@
 
 复校回复必须包含布尔值 `dedupCompleted`：读全所有来源并完成去重才为 `true`；完成且无新问题时返回 `items: []`。旧稿或旧报告缺失、读不到或无法解析时，返回 `false` 和空 `items`，`summary` 写明具体缺失来源及原因。`false`、缺少该字段或字段类型不对都会将这一项标为失败，页面显示原因并保留原始回复，不显示未经去重的意见，也不当成「没有报告项」。可单项或全部重新发送，历次报告仍保留。
 
-去重确认只由 watcher 收到新回复时判定一次；页面按保存的 step 状态显示完成或失败。已完成的历史复校保留原意见和接受入口，页面读取历史报告时不重新要求 `dedupCompleted`。
+去重确认只由 watcher 收到新回复时判定一次；页面按每份报告保存的 `parsed` 判断是否通过验收。没有 `parsed` 的报告只显示原始回复和失败原因，重发或新一轮完成后切回它仍不能接受意见。已完成的历史复校保留原意见和接受入口，页面读取历史报告时不重新要求 `dedupCompleted`。
 
 当前 RTDB 规则不支持增加字段或检查类型，因此不可变 title 尾部使用内部来源标识 `[复校来源:记录id]`（后续复校最多两个 id）；页面隐藏来源标识。watcher 的 CLI 按此标识选择独立复校模板，不需要新增数据库权限。部署后本机 watcher 使用的 site_root 必须更新到包含新模板的版本，再发送复校。
 
@@ -71,7 +71,7 @@ Step = { status, attempt?, chat?, job?, error?, at? }
 - `id` 形如 `20261121-153012-1a2b`（UTC 时间 + 4 位随机），既是键也按时间排。
 - 新请求存 `skipProse: false | true`；缺省按完整 MC 处理。成员只可在新建记录时选择此字段，之后不可添加、更改或移除，重发保留原值。后台把保存的值经 `cli.ts` 传给每个所选模型的任务模板。
 - 网页只向数据库写新请求（`checks` 是所选模型的 queued steps），和重新发送（只把记录里已有的检查改回 `queued`）。其余字段由后台用服务账号写；FamilyHub 规则允许小写字母、数字和连字符组成且不超过 20 字符的模型 key，并限制成员写入的 step 状态为 `queued`。网页改稿和模型选择只写 localStorage。
-- `report` 是收到的回复原文，`parsed` 是读出的结果和通过校验的整句定位（JSON 字符串；读不出来时没有）。页面显示时以原文为准重新读意见，只从 `parsed` 取可再次校验的定位。
+- `report` 是收到的回复原文，`parsed` 是读出的结果和通过校验的整句定位（JSON 字符串；验收失败时没有）。`parsed` 标记这份报告已通过验收，页面以原文为准重新读意见，只从 `parsed` 取可再次校验的定位。
 
 **后台留档的** 私有仓库 `Sami-Wild-Hub/sami-writing-desk-data` 分支 `main` 的 `proofdesk/<slug>/<id>/`：
 
@@ -168,4 +168,4 @@ items 按受检原文顺序排列；没有报告项就回 "items": []。
 - 测试：`tests/proof.test.mjs`（分段、任务、模型列表、回复、新请求形状及模板与本文一致），`tests/proof.spec.ts`（多模型选择与记忆、旧记录保留、进度、筛选、重发、Drive 取稿、手机跳转及删除；后台写入在测试里模拟）。
 - `tests/proof-edit.test.mjs`、`tests/proof-edit.spec.ts`：逐字 diff、可选和无效 fix、接受/撤销、手改后禁用、本机保存、复制与确认还原；桌面和手机均覆盖。`tests/proof-edit-screens.spec.ts` 在设 `PROOF_EDIT_SHOTS_DIR` 时只读真实报告、在内存加 fix，输出 1440 / 390 截图。
 - `tests/proof-compose.test.mjs`、`tests/proof-compose.spec.ts`：章节别名、同章最大稿次、失败取稿排除、先章节后标题、晚到历史、手改保护、清空恢复和发送后稿次递增。
-- `tests/proof-reproof.test.mjs`、`tests/proof-reproof.spec.ts`：RTDB 原历史删除后再次复校、去重失败和重发、机械整句补全与 Luna 定位验证、三模型接受/撤销及未定位保护；桌面和手机均覆盖。
+- `tests/proof-reproof.test.mjs`、`tests/proof-reproof.spec.ts`：RTDB 原历史删除后再次复校、去重失败后单项/全部重发及新一轮完成后切回失败报告、机械整句补全与 Luna 定位验证、三模型接受/撤销及未定位保护。

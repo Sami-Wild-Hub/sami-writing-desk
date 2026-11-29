@@ -12,7 +12,7 @@ const view = (page: Page) => page.locator('[data-view="proof"]');
 
 async function record(page: Page) {
   const stub = await stubFirebase(page);
-  const report = (check: string, body: object) => ({ id: `${check}-1`, check, attempt: 1, createdAt: 1, report: JSON.stringify(body) });
+  const report = (check: string, body: object) => ({ id: `${check}-1`, check, attempt: 1, createdAt: 1, report: JSON.stringify(body), parsed: JSON.stringify(body) });
   stub.server(`/households/novel-stub-house/proofdesk/maritime-story/${id}`, {
     id, title: 'C23 初稿', source: 'paste', draft: lines.join('\n'), status: 'done', createdAt: Date.now(), updatedAt: 1,
     checks: { manuscript: { status: 'done', attempt: 1 }, open: { status: 'done', attempt: 1 } },

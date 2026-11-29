@@ -18,7 +18,7 @@ test.describe('real proof edit screenshots', () => {
     stub.server(`/households/novel-stub-house/proofdesk/maritime-story/${id}`, {
       id, title: report.title, source: 'paste', draft, status: 'done', createdAt: Date.UTC(2026, 10, 24, 22, 56), updatedAt: 1,
       checks: { open: { status: 'done', attempt: 1 } }, reports: {
-        'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report: JSON.stringify(report) },
+        'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report: JSON.stringify(report), parsed: JSON.stringify(report) },
       },
     });
     await page.setViewportSize({ width, height: width === 390 ? 1100 : 1000 });

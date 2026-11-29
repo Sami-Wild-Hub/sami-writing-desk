@@ -83,7 +83,8 @@ test('status pushes retain result nodes, selection, expanded raw output and scro
   await expect(root.locator('.pstatus > .perr')).toContainText('状态错误说明');
   expect(Math.abs(await para.evaluate(el => el.getBoundingClientRect().top) - statusOffset)).toBeLessThan(3);
   const offset = await para.evaluate(el => el.getBoundingClientRect().top);
-  stub.server(`${book}/${id}/reports/good`, { id: 'good', check: 'open', attempt: 1, createdAt: 2, report: '{"title":"长稿","items":[]}' });
+  stub.server(`${book}/${id}/reports/good`, { id: 'good', check: 'open', attempt: 1, createdAt: 2,
+    report: '{"title":"长稿","items":[]}', parsed: '{"title":"长稿","items":[]}' });
   await expect(root.locator('.pcount')).toBeVisible();
   expect(Math.abs(await para.evaluate(el => el.getBoundingClientRect().top) - offset)).toBeLessThan(3);
   await expect(raw).toHaveAttribute('open', '');

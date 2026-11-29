@@ -13,12 +13,60 @@ const items = [
 const raw = JSON.stringify({ dedupCompleted: true, items });
 const report = (check: string, text = raw) => ({ id: `${check}-1`, check, attempt: 1, createdAt: 1, report: text });
 
+test('failed report history stays rejected through single/all resend and a later successful attempt', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const errors = watchErrors(page), stub = await stubFirebase(page);
+  const old = JSON.stringify({ items: [items[1]], summary: '旧成功报告' });
+  const rejected = JSON.stringify({ dedupCompleted: false, items, summary: '缺少 report-opus-2.json' });
+  const failure = { status: 'failed', attempt: 2, error: '缺少 report-opus-2.json' };
+  stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'failed', createdAt: 2,
+    checks: { open: failure }, reports: {
+      'open-1': { ...report('open', old), parsed: old },
+      'open-2': { ...report('open', rejected), id: 'open-2', attempt: 2, createdAt: 2 },
+    } });
+  await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
+  const rejectedView = async () => {
+    await expect(page.locator('.result > .perr')).toContainText('report-opus-2.json');
+    await expect(page.locator('.result > .perr')).toContainText('第 2 次');
+    await expect(page.locator('.pcount')).toHaveText('校验未完成。');
+    await expect(page.locator('.pitem, [data-accept]')).toHaveCount(0);
+    await page.locator('.raw[data-report="open-2"] summary').click();
+    await expect(page.locator('.raw[data-report="open-2"] pre')).toHaveText(rejected);
+  };
+  await rejectedView();
+  for (const name of ['重新发送', '全部重新发送']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect.poll(() => stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
+    await page.locator('button[data-report="open-1"]').click();
+    await expect(page.locator('.pv [data-accept]')).toBeEnabled();
+    await page.locator('button[data-report="open-2"]').click();
+    await rejectedView();
+    if (name === '重新发送') {
+      stub.server(`${book}/${id}/checks/open`, failure);
+      stub.server(`${book}/${id}/status`, 'failed');
+    }
+  }
+  stub.server(`${book}/${id}/reports/open-3`, { ...report('open'), id: 'open-3', attempt: 3, createdAt: 3, parsed: raw });
+  stub.server(`${book}/${id}/checks/open`, { status: 'done', attempt: 3 });
+  stub.server(`${book}/${id}/status`, 'done');
+  await page.locator('button[data-report="open-3"]').click();
+  await expect(page.locator('.pcount')).toContainText('2 条反馈');
+  await page.locator('button[data-report="open-2"]').click();
+  await rejectedView();
+  await page.locator('button[data-report="open-1"]').click();
+  await page.locator('.pv [data-accept]').click();
+  await expect(page.getByRole('textbox', { name: 'P2 正文', exact: true })).toHaveText('他拿着银钥匙。');
+  expect(errors).toEqual([]);
+});
+
 for (const width of [1280, 390]) {
   test(`${width}px: send another reproof after the root RTDB history has been deleted`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors = watchErrors(page), stub = await stubFirebase(page);
     stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'done', createdAt: 2,
-      checks: { terra: { status: 'done' } }, reports: { 'terra-1': report('terra', JSON.stringify({ items: [items[1]] })) } });
+      checks: { terra: { status: 'done' } }, reports: {
+        'terra-1': { ...report('terra', JSON.stringify({ items: [items[1]] })), parsed: JSON.stringify({ items: [items[1]] }) },
+      } });
     await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
     await expect(page.locator('.pstatus')).toContainText('校验已完成');
     await expect(page.locator('.hist[aria-current=page]')).toContainText('完成');

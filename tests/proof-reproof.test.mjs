@@ -93,10 +93,40 @@ test('failed deduplication never renders unchecked opinions or a no-issues resul
   assert.doesNotMatch(html, /没有报告项|class="issue"|data-accept=/);
 });
 
+test('rejected reports stay rejected after resend and later completion when selected from history', () => {
+  for (const items of [[], [item]]) {
+    const report = raw({ dedupCompleted: false, items, summary: '缺少 report-opus-2.json' });
+    const accepted = raw({ summary: '旧成功意见' });
+    const record = { title, draft: '他把书书放下。', status: 'failed',
+      checks: { open: { status: 'failed', attempt: 2, error: '缺少 report-opus-2.json' } },
+      reports: {
+        'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report: accepted, parsed: accepted },
+        'open-2': { id: 'open-2', check: 'open', attempt: 2, createdAt: 2, report },
+      } };
+    for (const status of ['failed', 'queued', 'sending', 'sent', 'done']) {
+      record.status = status;
+      record.checks.open = { status, attempt: status === 'failed' || status === 'queued' ? 2 : 3 };
+      if (status === 'done') record.reports['open-3'] = {
+        id: 'open-3', check: 'open', attempt: 3, createdAt: 3, report: raw({ dedupCompleted: true }), parsed: raw(),
+      };
+      const html = resultHtml(splitParagraphs(record.draft), record, { open: 'open-2' }, 'all');
+      assert.match(html, /report-opus-2.json/);
+      assert.match(html, /<details class="raw" data-report="open-2"/);
+      assert.doesNotMatch(html, /没有报告项|class="issue"|data-accept=/);
+      assert.equal(readStoredReport(report, record).ok, false);
+      assert.match(resultHtml(splitParagraphs(record.draft), record, { open: 'open-1' }, 'all'), /data-accept=/);
+    }
+  }
+});
+
+test('a readable reply without watcher acceptance remains unavailable', () => {
+  assert.deepEqual(readStoredReport(raw(), { draft: '他把书书放下。' }), { ok: false, error: '此报告未通过验收。' });
+});
+
 test('stored reproof uses saved completion and preserves old feedback without dedupCompleted', () => {
   const report = raw({ summary: '旧复校意见' });
   const record = { title, draft: '他把书书放下。', status: 'done', checks: { open: { status: 'done' } },
-    reports: { 'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report } } };
+    reports: { 'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report, parsed: report } } };
   const progress = statusHtml(record);
   assert.match(progress, /校验已完成|st-done/);
   assert.doesNotMatch(progress, /st-failed/);
@@ -106,14 +136,14 @@ test('stored reproof uses saved completion and preserves old feedback without de
   const html = resultHtml(splitParagraphs(record.draft), record, {}, 'all');
   assert.match(html, /class="issue"|data-accept=/);
   assert.match(html, /旧复校意见/);
-  assert.equal(readStoredReport(report, { title, draft: record.draft }).ok, true);
+  assert.equal(readStoredReport(report, { title, draft: record.draft }, report).ok, true);
 });
 
 test('a failed resend leaves the earlier completed reproof available', () => {
   const report = raw({ summary: '旧复校意见' });
   const record = { title, draft: '他把书书放下。', status: 'failed', checks: { open: { status: 'failed', attempt: 2, error: '缺少来源' } },
     reports: {
-      'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report },
+      'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report, parsed: report },
       'open-2': { id: 'open-2', check: 'open', attempt: 2, createdAt: 2, report: raw({ dedupCompleted: false }) },
     } };
   assert.doesNotMatch(resultHtml(splitParagraphs(record.draft), record, {}, 'all'), /class="issue"|data-accept=/);

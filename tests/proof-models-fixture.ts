@@ -7,9 +7,10 @@ export function modelRecord() {
   const models = ['open', 'opus', 'terra'];
   const reports = Object.fromEntries(models.flatMap(check => [1, 2].map(attempt => {
     const id = `${check}-${attempt}`;
-    return [id, { id, check, attempt, createdAt: attempt, report: JSON.stringify({ title: '三模型', summary: check,
+    const report = JSON.stringify({ title: '三模型', summary: check,
       items: [{ para: 'P1', quote: modelQuote, kind: check === 'open' ? '连续性' : '文字',
-        issue: `${check} 第${attempt}次`, evidence: [], ...(check === 'open' ? {} : { fix: modelFix }) }] }) }];
+        issue: `${check} 第${attempt}次`, evidence: [], ...(check === 'open' ? {} : { fix: modelFix }) }] });
+    return [id, { id, check, attempt, createdAt: attempt, report, parsed: report }];
   })));
   return { id: modelRecordId, title: '三模型', source: 'paste', draft: `前文。${modelQuote}\n后文。`,
     status: 'done', createdAt: 1, updatedAt: 1,

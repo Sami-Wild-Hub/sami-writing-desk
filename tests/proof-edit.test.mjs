@@ -43,7 +43,8 @@ test('accept/undo replace only the exact sentence; edited, absent or ambiguous t
 
 test('cards show safe diffs and accept by field presence, and retain malformed fixes without accept', () => {
   const record = (fields) => ({ checks: { open: { status: 'done' } }, reports: {
-    'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report: JSON.stringify({ items: [{ ...item, ...fields }] }) },
+    'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1,
+      report: JSON.stringify({ items: [{ ...item, ...fields }] }), parsed: JSON.stringify({ items: [{ ...item, ...fields }] }) },
   } });
   const render = (fields) => resultHtml(splitParagraphs(quote), record(fields), {}, 'all');
   assert.match(render({}), /<ins>个<\/ins>/);

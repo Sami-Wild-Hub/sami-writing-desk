@@ -81,7 +81,7 @@ test('new requests choose models, reject an empty selection, and remember each p
 test('revision recheck defaults to the current models used by its source record', async ({ page }) => {
   const stub = await stubFirebase(page);
   const id = '20261128-120000-rech';
-  const report = (check: string) => ({ id: `${check}-1`, check, attempt: 1, createdAt: 1, report: open });
+  const report = (check: string) => ({ id: `${check}-1`, check, attempt: 1, createdAt: 1, report: open, parsed: open });
   stub.server(`${book}/${id}`, { id, title: 'C23 初稿', source: 'paste', draft, createdAt: 1, updatedAt: 1, status: 'done',
     checks: { open: { status: 'done', attempt: 1 }, opus: { status: 'done', attempt: 1 } },
     reports: { 'open-1': report('open'), 'opus-1': report('opus') } });
@@ -105,7 +105,7 @@ function sent(stub: Stub, id: string) {
 }
 function report(stub: Stub, id: string, check: 'manuscript' | 'open', attempt: number, text: string) {
   stub.server(`${book}/${id}/reports/${check}-${attempt}`, {
-    id: `${check}-${attempt}`, check, attempt, createdAt: Date.now() + attempt, report: text,
+    id: `${check}-${attempt}`, check, attempt, createdAt: Date.now() + attempt, report: text, parsed: text,
     path: `proofdesk/maritime-story/${id}/report-${check}-${attempt}.json`,
   });
   stub.server(`${book}/${id}/checks/${check}/status`, 'done');

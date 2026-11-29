@@ -96,15 +96,17 @@ export function parseReport(pasted: string, context: ReportContext = {}): Report
   return { ok: true, report: { title: text(value.title), summary: text(value.summary), items } };
 }
 
-/** Raw replies own opinions; stored parsed output contributes only checked sentence locations. */
+/** Stored parsed output proves acceptance and supplies locations; raw replies own opinions. */
 export function readStoredReport(raw: string, context: ReportContext, parsed?: string): ReportResult {
-  let corrections: QuoteCorrection[] = [];
-  if (parsed) {
-    try {
-      const saved = JSON.parse(parsed) as ParsedReport;
-      corrections = saved.items?.flatMap((item, index) => item.unlocated ? [] : [{ index, para: item.para, quote: item.quote }]) ?? [];
-    } catch { /* A malformed cache has no locations; the raw reply is still read. */ }
+  if (!parsed) {
+    const read = parseReport(raw, context);
+    return read.ok ? { ok: false, error: '此报告未通过验收。' } : read;
   }
+  let corrections: QuoteCorrection[] = [];
+  try {
+    const saved = JSON.parse(parsed) as ParsedReport;
+    corrections = saved.items?.flatMap((item, index) => item.unlocated ? [] : [{ index, para: item.para, quote: item.quote }]) ?? [];
+  } catch { /* A malformed cache has no locations; the raw reply is still read. */ }
   return parseReport(raw, { draft: context.draft, corrections });
 }
 

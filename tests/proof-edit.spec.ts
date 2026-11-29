@@ -20,7 +20,7 @@ async function setup(page: Page, body = draft) {
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toBeTruthy();
   const id = new URL(page.url()).searchParams.get('doc')!;
   expect(stub.at(`${book}/${id}/checks`)).toEqual({ open: { status: 'queued' } });
-  stub.server(`${book}/${id}/reports/open-1`, { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report });
+  stub.server(`${book}/${id}/reports/open-1`, { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report, parsed: report });
   stub.server(`${book}/${id}/checks/open/status`, 'done');
   stub.server(`${book}/${id}/status`, 'done');
   await expect(page.locator('.pcount')).toContainText('3 条反馈');

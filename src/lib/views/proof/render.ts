@@ -31,10 +31,6 @@ export function historyHtml(records: ProofRecord[], current: string, href: (id: 
 
 /** A stored report read again from its raw text (the raw text is what counts). */
 export const readReport = (report: ProofReport, record: ProofRecord): ReportResult => {
-  const step = record.checks[report.check];
-  if (step?.status === 'failed' && step.attempt === report.attempt) {
-    return { ok: false, error: step.error || '此项校验失败' };
-  }
   return readStoredReport(report.report, record, report.parsed);
 };
 
