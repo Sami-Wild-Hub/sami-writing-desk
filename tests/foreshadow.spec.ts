@@ -128,6 +128,28 @@ test('Ctrl/⌘+Enter adds a row at the end when no cell has focus, and with a Ch
   await expect(cell(root, 1, '埋设章节')).toBeFocused();
 });
 
+test('rows show in 伏笔ID order; a new row takes the next ID at its place; an edited ID moves its row when you leave the cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const data = foreshadowFixture(), [first, second] = data.rows;
+  first.author['伏笔ID'] = '11';
+  second.author['伏笔ID'] = '2';
+  data.rows.push({ ...structuredClone(second), source_row: 7, author: { ...second.author, 伏笔ID: '9' } });
+  const { root, db } = await setup(page, data);
+  const ids = () => root.locator('tbody tr td.fsh-id .fsh-input').evaluateAll(list => list.map(i => (i as HTMLTextAreaElement).value));
+  await expect.poll(ids).toEqual(['2', '9', '11']);
+  await cell(root, 0, '备注').focus();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect.poll(ids).toEqual(['2', '9', '11', '12']);
+  await expect(cell(root, 3, '埋设章节')).toBeFocused();
+  // Typing a new ID doesn't move the row mid-typing; leaving the cell does.
+  await cell(root, 3, '伏笔ID').fill('5');
+  await page.waitForTimeout(1_000);
+  await expect.poll(ids).toEqual(['2', '9', '11', '5']);
+  await page.keyboard.press('Tab');
+  await expect.poll(ids).toEqual(['2', '5', '9', '11']);
+  await expect.poll(async () => (await savedRows(db)).map(r => r.author['伏笔ID'])).toEqual(['11', '5', '2', '9']); // stored after the row that had the highest ID
+});
+
 test('cloud conflict keeps local draft until an explicit choice; repository resolution includes foreshadow', async ({ page }) => {
   const { root, db } = await setup(page);
   await typeCell(root, 0, '备注', 'Local');

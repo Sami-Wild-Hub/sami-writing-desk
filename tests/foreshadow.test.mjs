@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { foreshadowFixture } from './foreshadow-fixture.mjs';
-import { validateForeshadow, addRow, filterRows, plantingChapterText, plantingParts, recoveryChapters, setCell, visibleColumns, OPEN } from '../src/lib/views/foreshadow/model.js';
+import { validateForeshadow, addRow, filterRows, sortById, plantingChapterText, plantingParts, recoveryChapters, setCell, visibleColumns, OPEN } from '../src/lib/views/foreshadow/model.js';
 import { rowHtml, plantingHtml } from '../src/lib/views/foreshadow/render.ts';
 
 test('editing author cells leaves derived links and unrelated metadata untouched', () => {
@@ -20,11 +20,11 @@ test('editing author cells leaves derived links and unrelated metadata untouched
   assert.equal(data.sheets[0].data_rows, 3);
 });
 
-test('new rows go below a chosen row, continue numeric IDs and take preset cells; 实际回收章节 drives recovery links', () => {
+test('new rows continue numeric IDs in ID order and take preset cells; 实际回收章节 drives recovery links', () => {
   const data = foreshadowFixture();
   data.rows[0].author['伏笔ID'] = '7'; data.rows[1].author['伏笔ID'] = '12';
   const row = addRow(data, data.rows[0], { 埋设章节: 'C3', 是否已收: '部分回收', 实际回收章节: 'C4，C9' });
-  assert.deepEqual(data.rows.map(r => r.author['伏笔ID']), ['7', '13', '12']);
+  assert.deepEqual(data.rows.map(r => r.author['伏笔ID']), ['7', '12', '13']);
   assert.equal(row.source_row, 7);
   assert.equal(row.author['埋设章节'], 'C3');
   assert.deepEqual(row.derived.recovery_chapters, ['C4', 'C9']);
@@ -92,4 +92,14 @@ test('invalid recovery links, missing author cells and duplicate identities fail
     d => { delete d.rows[0].author['备注']; }, d => { d.rows[1].source_row = 5; }]) {
     const data = foreshadowFixture(); corrupt(data); assert.throws(() => validateForeshadow(data));
   }
+});
+
+test('rows show in 伏笔ID order by number; a row without an ID stays after the row it follows', () => {
+  const ids = list => ({ rows: list.map(id => ({ author: { 伏笔ID: id } })) });
+  assert.deepEqual(sortById(ids(['2', '11', '91', '9', '', '10']).rows).map(r => r.author['伏笔ID']), ['2', '9', '', '10', '11', '91']);
+  assert.deepEqual(sortById(ids(['', '3', '1', '']).rows).map(r => r.author['伏笔ID']), ['', '1', '', '3']); // the blank after 1 moves with it
+  const data = foreshadowFixture();
+  data.rows[0].author['伏笔ID'] = '12'; data.rows[1].author['伏笔ID'] = '9';
+  assert.deepEqual(filterRows(data).map(r => r.author['伏笔ID']), ['9', '12']);
+  assert.deepEqual(data.rows.map(r => r.author['伏笔ID']), ['12', '9']); // stored order untouched
 });
