@@ -109,6 +109,25 @@ test('cells edit in place, keyboard moves like a spreadsheet, rows and statuses 
   expect(db.at(`${path}/live/foreshadow`)).toBe(beforeOutline);
 });
 
+test('Ctrl/⌘+Enter adds a row at the end when no cell has focus, and with a Chinese IME switched on', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { root } = await setup(page);
+  const count = await root.locator('tbody tr').count();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(root.locator('tbody tr')).toHaveCount(count + 1);
+  await expect(cell(root, count, '埋设章节')).toBeFocused();
+  // A key event whose keyCode is 229 (a Chinese IME switched on but not composing) still adds a row.
+  await cell(root, 0, '备注').focus();
+  await page.evaluate(() => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'keyCode', { get: () => 229 });
+    document.activeElement!.dispatchEvent(event);
+  });
+  await expect(root.locator('tbody tr')).toHaveCount(count + 2);
+  await expect(cell(root, 1, '埋设章节')).toBeFocused();
+});
+
 test('cloud conflict keeps local draft until an explicit choice; repository resolution includes foreshadow', async ({ page }) => {
   const { root, db } = await setup(page);
   await typeCell(root, 0, '备注', 'Local');
