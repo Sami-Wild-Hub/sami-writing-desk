@@ -3,7 +3,7 @@
 // Writes: localStorage <outline key>:proof-edit:<record id> (JSON)
 import { originalEdits, replacement, type Edits } from './edit.ts';
 import { splitParagraphs } from './paragraphs.ts';
-import { parseReport } from './report.ts';
+import { readStoredReport } from './report.ts';
 import type { ProofRecord } from './store.ts';
 
 export class ProofEditor {
@@ -77,7 +77,7 @@ export class ProofEditor {
       const [, rid, index] = JSON.parse(key) as [string, string, number];
       const report = this.record.reports?.[rid];
       if (!report) return;
-      const parsed = parseReport(report.report);
+      const parsed = readStoredReport(report.report, { title: this.record.title, draft: this.source }, report.parsed);
       if (!parsed.ok) return;
       const item = parsed.report.items[index], at = Number(button.dataset.at);
       const accepted = !!this.state.accepted[key];

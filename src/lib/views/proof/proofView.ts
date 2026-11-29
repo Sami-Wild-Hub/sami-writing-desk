@@ -217,8 +217,7 @@ class ProofPanel {
     const checks = this.st.models.filter(isModelId);
     const title = this.st.title.trim();
     const driveName = chapterName(this.st.driveName);
-    const problem = recheck?.length && !this.records.some(r => r.id === recheck[0] && reportsOf(r).length) ? '找不到原校稿报告，不能安全去重。'
-      : !checks.length ? '至少勾选一个校稿模型。'
+    const problem = !checks.length ? '至少勾选一个校稿模型。'
       : !title ? '先写个标题，如「C23 初稿」。'
       : source === 'paste' && !splitParagraphs(this.st.draft).length ? '新稿是空的。'
         : source === 'drive' && !driveName.trim() ? '写上要取的章节名，如「第22章」。' : '';

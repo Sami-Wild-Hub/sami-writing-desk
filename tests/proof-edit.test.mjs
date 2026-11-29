@@ -35,6 +35,10 @@ test('accept/undo replace only the exact sentence; edited, absent or ambiguous t
   assert.match(replacement('手改后的正文。', item, true).reason, /建议句已被修改/);
   assert.match(replacement(undefined, item, false).reason, /没有这一段/);
   assert.match(replacement(quote + quote, item, false).reason, /出现多次/);
+  const punctuation = { ...item, quote: '他走了。', fix: '他走了，' };
+  const changed = replacement('他走了。她也走了。', punctuation, false);
+  assert.equal(changed.text, '他走了，她也走了。');
+  assert.equal(replacement(changed.text, punctuation, true).text, '他走了。她也走了。');
 });
 
 test('cards show safe diffs and accept by field presence, and retain malformed fixes without accept', () => {

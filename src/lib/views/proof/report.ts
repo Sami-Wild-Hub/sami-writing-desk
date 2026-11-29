@@ -2,15 +2,17 @@
 // takes the first JSON object out of the text (a code fence or chatter around it is fine),
 // checks its shape, and keeps every item, noting what is wrong with it instead of dropping
 // it. placeItems ties items to the draft.
-import { findQuote, paraNumber, type Para } from './paragraphs.ts';
-import { KINDS, LEVELS } from './task.ts';
+import { findQuote, paraNumber, splitParagraphs, type Para } from './paragraphs.ts';
+import { KINDS, LEVELS, recheckSources } from './task.ts';
 import { fixProblem } from './diff.ts';
+import { locateItem, type QuoteCorrection } from './quotes.ts';
 
 export interface ReportItem {
   para: string; quote: string; kind: string; level?: string; issue: string;
   evidence: string[]; suggestion: string; fix?: string;
   /** What does not match the format; empty when the item is well-formed. */
   problems: string[];
+  unlocated?: boolean;
 }
 export interface ParsedReport { title: string; summary: string; items: ReportItem[]; }
 export type ReportResult = { ok: true; report: ParsedReport } | { ok: false; error: string };
@@ -77,13 +79,33 @@ function readItem(raw: unknown): ReportItem {
   };
 }
 
-export function parseReport(pasted: string): ReportResult {
+export interface ReportContext { title?: string; draft?: string; corrections?: QuoteCorrection[] }
+
+export function parseReport(pasted: string, context: ReportContext = {}): ReportResult {
   const found = firstObject(pasted);
   if ('error' in found) return { ok: false, error: found.error };
   const value = found.value as Record<string, unknown>;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: '最外层应是一个 {…} 对象。' };
   if (!Array.isArray(value.items)) return { ok: false, error: `缺少 "items" 列表（实际是 ${shown(value.items)}）。` };
-  return { ok: true, report: { title: text(value.title), summary: text(value.summary), items: value.items.map(readItem) } };
+  if (recheckSources(context.title ?? '').length && value.dedupCompleted !== true) {
+    const reason = value.dedupCompleted === false ? 'dedupCompleted 为 false' : '缺少有效的 dedupCompleted: true 确认';
+    return { ok: false, error: `复校去重未完成：${reason}；${text(value.summary) || '回复未说明具体缺失来源及原因'}` };
+  }
+  const paras = context.draft === undefined ? undefined : splitParagraphs(context.draft);
+  const items = value.items.map(readItem).map((item, index) => paras ? locateItem(paras, item, context.corrections?.find(c => c?.index === index)) : item);
+  return { ok: true, report: { title: text(value.title), summary: text(value.summary), items } };
+}
+
+/** Raw replies own opinions; stored parsed output contributes only checked sentence locations. */
+export function readStoredReport(raw: string, context: ReportContext, parsed?: string): ReportResult {
+  let corrections: QuoteCorrection[] = [];
+  if (parsed) {
+    try {
+      const saved = JSON.parse(parsed) as ParsedReport;
+      corrections = saved.items?.flatMap((item, index) => item.unlocated ? [] : [{ index, para: item.para, quote: item.quote, fix: item.fix }]) ?? [];
+    } catch { /* A malformed cache has no locations; the raw reply is still read. */ }
+  }
+  return parseReport(raw, { ...context, corrections });
 }
 
 export interface PlacedItem<T extends ReportItem = ReportItem> {
@@ -99,7 +121,8 @@ export function placeItems<T extends ReportItem>(paras: Para[], items: T[]): Pla
   const placed = items.map((item) => {
     const at = paraNumber(item.para) - 1;
     const para = paras[at];
-    return { item, at: para ? at : -1, range: para ? findQuote(para.text, item.quote) : null };
+    const located = item.unlocated || !para || !findQuote(para.text, item.quote) ? item : locateItem(paras, item);
+    return { item: located, at: para ? at : -1, range: para && !located.unlocated ? findQuote(para.text, located.quote) : null };
   });
   const key = (p: PlacedItem<T>) => (p.at < 0 ? Infinity : p.at * 1e6 + (p.range?.[0] ?? 0));
   return placed.sort((a, b) => (key(a) - key(b)) || 0);

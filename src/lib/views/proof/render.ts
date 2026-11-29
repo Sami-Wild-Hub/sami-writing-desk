@@ -4,7 +4,7 @@
 // items as a list above the text instead.
 import { esc } from '../../archive/ui.ts';
 import { paraNumber, type Para } from './paragraphs.ts';
-import { parseReport, placeItems, type PlacedItem, type ReportItem, type ReportResult } from './report.ts';
+import { readStoredReport, placeItems, type PlacedItem, type ReportItem, type ReportResult } from './report.ts';
 import { checksOf, ENDED, reportsOf, type ProofRecord, type ProofReport, type Status, type Step } from './store.ts';
 import { KINDS, LEVELS, displayTitle, recheckSources, type Check } from './task.ts';
 import { MODELS, modelConfig } from './models.ts';
@@ -23,14 +23,32 @@ const STATUS: Record<Status, string> = { queued: '排队', sending: '发送中',
 export const when = (ms: number) => new Date(ms).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const badge = (status: Status) => `<span class="pst st-${status}">${STATUS[status]}</span>`;
 
+/** Validate saved reproof completions too, so an earlier false success stays retryable. */
+function checkedRecord(record: ProofRecord): ProofRecord {
+  if (!recheckSources(record.title).length) return record;
+  const checks = { ...record.checks }, errors: string[] = [];
+  for (const check of checksOf(record)) {
+    const latest = reportsOf(record, check).at(-1);
+    if (checks[check].status !== 'done' || !latest) continue;
+    const read = readReport(latest, record);
+    if (!read.ok) {
+      checks[check] = { ...checks[check], status: 'failed', error: read.error };
+      errors.push(`${checkLabel(check)}：${read.error}`);
+    }
+  }
+  return errors.length ? { ...record, checks, status: record.status === 'done' ? 'failed' : record.status,
+    error: record.status === 'done' ? errors.join('；') : record.error } : record;
+}
+
 export function historyHtml(records: ProofRecord[], current: string, href: (id: string) => string) {
   if (!records.length) return '<p class="muted hist-empty">还没有校稿记录。</p>';
-  return records.map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
+  return records.map(checkedRecord).map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
     `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${r.skipProse ? ' · 不验语病' : ''}</small></span></a>`).join('');
 }
 
 /** A stored report read again from its raw text (the raw text is what counts). */
-export const readReport = (report: ProofReport): ReportResult => parseReport(report.report);
+export const readReport = (report: ProofReport, record: Pick<ProofRecord, 'title' | 'draft'>): ReportResult =>
+  readStoredReport(report.report, record, report.parsed);
 
 function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
   const link = step.chat ? `<a href="${esc(step.chat)}" target="_blank" rel="noopener">打开对话 ↗</a>` : '';
@@ -44,6 +62,7 @@ function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
 /** The record's progress: one line per step, with links, reasons and, once the record has
  * ended (the watcher is not working on it), resend buttons. */
 export function statusHtml(record: ProofRecord) {
+  record = checkedRecord(record);
   const ended = ENDED.includes(record.status);
   const recheck = recheckSources(record.title).length > 0;
   const steps = [
@@ -76,7 +95,7 @@ function navHtml(prev?: string, next?: string) {
 
 function itemHtml({ item, at, range }: PlacedItem<Tagged>, index: number, placed: PlacedItem<Tagged>[]) {
   const level = item.level && (LEVELS as readonly string[]).includes(item.level) ? item.level : '';
-  const off = at < 0 ? '没有这一段' : range ? '' : '未对上原文';
+  const off = item.unlocated ? '未定位' : at < 0 ? '没有这一段' : range ? '' : '未对上原文';
   return `<article class="pitem${level ? ` lv-${level}` : ''}${off ? ' off' : ''}" data-key="${esc(item.key)}" data-check="${item.check}"${at >= 0 ? ` data-at="${at}"` : ''} tabindex="0">` +
     `<blockquote>${esc(item.quote || '（没有引文）')}</blockquote>` +
     `<div class="tags"><span class="src" title="${item.recheck ? '修改稿复校' : checkLabel(item.check)}">${item.recheck ? '复校 · ' + checkLabel(item.check) : checkLabel(item.check)}</span>${level ? `<span class="lv">${esc(level)}</span>` : ''}` +
@@ -145,7 +164,7 @@ export function resultHtml(paras: Para[], record: ProofRecord, chosen: Record<st
     const report = reports.find((r) => r.id === chosen[c]) ?? reports.at(-1);
     if (!report) continue;
     shown[c] = report;
-    const read = readReport(report);
+    const read = readReport(report, record);
     if (read.ok) items.push(...read.report.items.map((item, index) => {
       const key = JSON.stringify([c, report.id, index]);
       return { ...item, check: c, key, recheck, accepted: !!accepted[key], disabled: item.fix === undefined ? ''
@@ -164,8 +183,8 @@ export function resultHtml(paras: Para[], record: ProofRecord, chosen: Record<st
     `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${k === 'all' ? '全部类型' : k} ${sourceItems.filter((i) => k === 'all' || i.kind === k).length}</button>`).join('')}</div>`;
   const placed = placeItems(paras, sourceItems.filter((i) => kind === 'all' || i.kind === kind));
   const bad = placed.filter((p) => p.item.problems.length).length;
-  const sums = checksOf(record).map((c) => [c, shown[c] && readReport(shown[c]!)] as const)
+  const sums = checksOf(record).map((c) => [c, shown[c] && readReport(shown[c]!, record)] as const)
     .map(([c, read]) => (read && read.ok && read.report.summary && (filter === 'all' || filter === c) ? `<p class="psum"><b>${esc(checkLabel(c))}</b> ${esc(read.report.summary)}</p>` : '')).join('');
-  return tools + filters + kinds + attemptsHtml(record, shown) + errors.join('') + countsHtml(placed) + sums +
+  return tools + filters + kinds + attemptsHtml(record, shown) + errors.join('') + (errors.length && !placed.length ? '<p class="pcount">校验未完成。</p>' : countsHtml(placed)) + sums +
     (bad ? `<div class="perr" role="alert">有 ${bad} 条格式不对，已照样列出并注明问题。</div>` : '') + proofHtml(paras, placed);
 }

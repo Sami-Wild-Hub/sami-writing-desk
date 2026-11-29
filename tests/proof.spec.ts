@@ -147,7 +147,7 @@ test('an existing paste record retains both checks beside the draft', async ({ p
   await expect(view(page).locator('#pp-1 mark')).toHaveText(JSON.parse(manuscript).items[0].quote);
   await expect(items(page).first().locator('.lv')).toHaveCount(0);
   await expect(view(page).locator('.prob')).toHaveCount(0);
-  await expect(view(page).locator('#pp-2 .pitem')).toContainText('未对上原文');
+  await expect(view(page).locator('#pp-2 .pitem')).toContainText('未定位');
   // Each item sits level with its paragraph.
   const top = async (selector: string) => (await view(page).locator(selector).boundingBox())!.y;
   expect(Math.abs(await top('#pp-4 .ptext') - await top('#pp-4 .pitem'))).toBeLessThan(16);

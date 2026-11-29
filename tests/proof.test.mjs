@@ -187,13 +187,13 @@ test('items are placed in text order; a quote not in its paragraph is kept unpla
     { ...item, para: 'P2', quote: '银钥匙' },
     { ...item, para: 'P2', quote: '铜钥匙' },
     { ...item, para: 'P1', quote: '码头' },
-  ]);
+  ].map(item => ({ ...item, problems: [] })));
   assert.deepEqual(placed.map((p) => [p.item.para, p.item.quote, p.at, p.range]), [
-    ['P1', '码头', 0, [2, 4]],
+    ['P1', '甲在码头。', 0, [0, paras[0].text.length]],
+    ['P2', '乙拿着铜钥匙，又拿着铜钥匙。', 1, [0, paras[1].text.length]],
     ['P2', '银钥匙', 1, null],
-    ['P2', '铜钥匙', 1, [3, 6]],
-    ['P2', '又拿着', 1, [7, 10]],
-    ['P3', '丙走了', 2, [0, 3]],
+    ['P2', '铜钥匙', 1, null],
+    ['P3', '丙走了。', 2, [0, paras[2].text.length]],
     ['P9', '甲', -1, null],
   ]);
 });

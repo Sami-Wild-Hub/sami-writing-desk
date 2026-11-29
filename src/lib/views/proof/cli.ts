@@ -4,6 +4,9 @@
 //     → the task text on stdout; exit 2 when the draft has no paragraph
 //   node src/lib/views/proof/cli.ts report < the reply text
 //     → {"ok": true, "report": {title, summary, items}} or {"ok": false, "error"} on stdout
+//   node src/lib/views/proof/cli.ts locate < {"text": reply, "draft", "title", "corrections"?: []}
+//     → the same result with whole-sentence quotes/fixes and unlocated flags
+//   node src/lib/views/proof/cli.ts paragraphs < draft → numbered manuscript JSON
 // Reads: stdin (JSON request or reply text).
 // Writes: stdout (task text or report JSON), stderr (why it refused).
 import { splitParagraphs } from './paragraphs.ts';
@@ -39,6 +42,11 @@ if (command === 'models') {
   else proc.stdout.write(TASKS[check]({ slug, title, paras, skipProse, localSourceRoot }));
 } else if (command === 'report') {
   proc.stdout.write(JSON.stringify(parseReport(await input())));
+} else if (command === 'locate') {
+  const { text, ...context } = JSON.parse(await input());
+  proc.stdout.write(JSON.stringify(parseReport(text, context)));
+} else if (command === 'paragraphs') {
+  proc.stdout.write(JSON.stringify(splitParagraphs(await input())));
 } else {
-  fail('usage: cli.ts task|report < input');
+  fail('usage: cli.ts models|task|report|locate|paragraphs < input');
 }
