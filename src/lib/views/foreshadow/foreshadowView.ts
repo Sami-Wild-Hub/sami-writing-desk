@@ -27,6 +27,8 @@ class ForeshadowPanel {
   private rendering = false;
   private composing = false;
   active = false;
+  // Rows whose status was changed on this page stay in view until reload or a status-filter change, so other cells can still be filled.
+  private kept = new Set<string>();
   private timers = new Map<Input, ReturnType<typeof setTimeout>>();
   constructor(private host: NovelViewHost, state: ConstructorParameters<typeof ForeshadowCloud>[1]) {
     this.viewKey = host.outlineDraftKey + ':foreshadow:view';
@@ -80,7 +82,7 @@ class ForeshadowPanel {
       return `<label>${header}<select aria-label="按${header}筛选" data-filter="${header}">` + [...fixed, ...options.map(v => [v, v])]
         .map(([v, text]) => `<option${v === value ? ' selected' : ''} value="${esc(v)}">${esc(label(text))}</option>`).join('') + '</select></label>';
     };
-    const rows = filterRows(data, this.status, this.chapter);
+    const rows = filterRows(data, this.status, this.chapter, this.kept);
     empty.hidden = rows.length > 0;
     empty.textContent = data.rows.length ? '没有符合筛选的伏笔，试试其他筛选。' : '还没有伏笔，点「加行」开始记录。';
     this.q('.fsh-tools').innerHTML = select('是否已收', this.status, data.rows.map(r => r.author['是否已收'] || '未标注'), [[OPEN, '未收和部分回收'], ['', '全部']]) +
@@ -175,12 +177,14 @@ class ForeshadowPanel {
     const next = structuredClone(data), row = findRow(next, key);
     if (!row) { this.host.toast('这条伏笔已被云端删除，这格的输入没有保存。'); return; }
     setCell(row, col, input.value);
+    const status = input instanceof HTMLSelectElement;
     try {
       validateForeshadow(next);
       input.dataset.saved = input.value; input.dataset.src = input.value;
+      if (status) this.kept.add(key);
       this.cloud.edit(next);
     } catch (error) { this.host.toast(`没有保存：${String(error)}`); return; }
-    if (input instanceof HTMLSelectElement && !input.isConnected) this.host.toast(`已标为「${STATUS_LABEL[input.value] ?? input.value}」，按当前筛选已隐藏。`);
+    if (status && !filterRows({ ...next, rows: [row] }, this.status, this.chapter).length) this.host.toast(`已标为「${STATUS_LABEL[input.value] ?? input.value}」，刷新后按当前筛选隐藏。`);
   }
 
   private schedule(input: Input) {
@@ -193,7 +197,7 @@ class ForeshadowPanel {
   }
 
   private filter(select: HTMLSelectElement) {
-    if (select.dataset.filter === '是否已收') this.status = select.value;
+    if (select.dataset.filter === '是否已收') { this.status = select.value; this.kept.clear(); }
     else if (select.dataset.filter === '埋设章节') this.chapter = select.value;
     else return;
     try { localStorage.setItem(this.viewKey, JSON.stringify({ status: this.status, chapter: this.chapter })); } catch { /* private mode or full storage: just don't remember */ }

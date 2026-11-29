@@ -63,10 +63,11 @@ export function sortById(rows) {
     .sort((a, b) => (!id(a.block) || !id(b.block) ? 0 : compareIds(id(a.block), id(b.block))) || a.i - b.i)
     .flatMap(({ block }) => block);
 }
-export function filterRows(data, status = '', chapter = '') {
+// Rows whose key is in `keep` pass the status filter anyway (status just changed here; they hide on the next load).
+export function filterRows(data, status = '', chapter = '', keep = new Set()) {
   return sortById(data.rows).filter(r => {
     const state = r.author['是否已收'] || '未标注';
-    return (!status || (status === OPEN ? !CLOSED.has(state) : state === status)) && (!chapter || plantingChapters(r).includes(chapter));
+    return (!status || keep.has(rowKey(r)) || (status === OPEN ? !CLOSED.has(state) : state === status)) && (!chapter || plantingChapters(r).includes(chapter));
   });
 }
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { foreshadowFixture } from './foreshadow-fixture.mjs';
-import { validateForeshadow, addRow, filterRows, sortById, plantingChapterText, plantingParts, recoveryChapters, setCell, visibleColumns, OPEN } from '../src/lib/views/foreshadow/model.js';
+import { validateForeshadow, addRow, filterRows, sortById, plantingChapterText, plantingParts, recoveryChapters, rowKey, setCell, visibleColumns, OPEN } from '../src/lib/views/foreshadow/model.js';
 import { rowHtml, plantingHtml } from '../src/lib/views/foreshadow/render.ts';
 
 test('editing author cells leaves derived links and unrelated metadata untouched', () => {
@@ -41,6 +41,7 @@ test('status filter hides 已收 and 不需要 by default; chapter filter reads 
   assert.deepEqual(filterRows(data, OPEN).map(r => r.author['伏笔ID']), ['one']);
   data.rows[0].author['是否已收'] = '不需要';
   assert.equal(filterRows(data, OPEN).length, 0);
+  assert.equal(filterRows(data, OPEN, '', new Set([rowKey(data.rows[0])])).length, 1);
   assert.equal(filterRows(data, '不需要')[0].author['伏笔ID'], 'one');
   data.rows[0].author['是否已收'] = '部分回收';
   assert.equal(filterRows(data, '').length, 2);
