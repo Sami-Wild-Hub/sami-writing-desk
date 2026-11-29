@@ -26,6 +26,7 @@ class ForeshadowPanel {
   private head = '';
   private rendering = false;
   private composing = false;
+  active = false;
   private timers = new Map<Input, ReturnType<typeof setTimeout>>();
   constructor(private host: NovelViewHost, state: ConstructorParameters<typeof ForeshadowCloud>[1]) {
     this.viewKey = host.outlineDraftKey + ':foreshadow:view';
@@ -49,6 +50,7 @@ class ForeshadowPanel {
     root.addEventListener('focusout', this.focusout);
     root.addEventListener('compositionstart', this.compose);
     root.addEventListener('compositionend', this.compose);
+    document.addEventListener('keydown', this.pageKeydown);
   }
   private q<T extends HTMLElement = HTMLElement>(selector: string) { return this.host.root.querySelector<T>(selector)!; }
   private get tbody() { return this.q<HTMLTableSectionElement>('tbody'); }
@@ -229,11 +231,24 @@ class ForeshadowPanel {
     event.preventDefault(); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   };
 
+  // Ctrl/⌘+Enter, the add-row shortcut. Checked before the IME keyCode 229 guard: with a Chinese IME switched on,
+  // Windows browsers can report 229 for Ctrl+Enter even when nothing is being composed.
+  private addRowKey = (event: KeyboardEvent) => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
+    && (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') && !event.isComposing && !this.composing;
+  // The shortcut also works when no cell has focus (nothing clicked yet, or after clicking blank page),
+  // where key presses go to the page body instead of the table; the new row then goes at the end.
+  private pageKeydown = (event: KeyboardEvent) => {
+    if (!this.active || event.defaultPrevented || !this.addRowKey(event)) return;
+    const target = event.target as HTMLElement;
+    if (this.host.root.contains(target) || target.closest?.('input, textarea, select, [contenteditable], dialog, [role="dialog"]')) return;
+    event.preventDefault(); this.insertRow(null);
+  };
+
   private keydown = (event: KeyboardEvent) => {
-    if (event.isComposing || event.keyCode === 229) return;
     const target = event.target as HTMLElement, input = target.matches?.('tbody .fsh-input') ? target as Input : null;
     const tr = input?.closest<HTMLTableRowElement>('tr') ?? null, mod = event.metaKey || event.ctrlKey;
-    if (mod && !event.altKey && event.key === 'Enter') { event.preventDefault(); this.insertRow(tr); return; }
+    if (this.addRowKey(event)) { event.preventDefault(); this.insertRow(tr); return; }
+    if (event.isComposing || event.keyCode === 229) return;
     if (!input || !tr) return;
     if (event.altKey && !mod && !event.shiftKey) {
       const digit = /^Digit([0-3])$/.exec(event.code);
@@ -347,6 +362,7 @@ class ForeshadowPanel {
     root.removeEventListener('mousedown', this.mousedown); root.removeEventListener('focusin', this.focusin);
     root.removeEventListener('focusout', this.focusout);
     root.removeEventListener('compositionstart', this.compose); root.removeEventListener('compositionend', this.compose);
+    document.removeEventListener('keydown', this.pageKeydown);
   }
 }
 
@@ -360,12 +376,13 @@ const createForeshadow: CreateNovelView = host => {
         panel = new ForeshadowPanel(host, state ?? {}); await panel.cloud.start();
       }
       if (!context.latest()) return false;
+      panel.active = true;
       document.title = `伏笔表 · ${host.bookTitle} · Sami Writing Desk`;
       window.scrollTo(0, context.restore ?? y);
       requestAnimationFrame(() => panel?.fit());
       return true;
     },
-    hide() { panel?.finish(); y = window.scrollY; void panel?.cloud.flush(); },
+    hide() { if (panel) panel.active = false; panel?.finish(); y = window.scrollY; void panel?.cloud.flush(); },
     dispose() { panel?.dispose(); panel = null; },
     label: () => '伏笔表',
   };
