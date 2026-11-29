@@ -102,10 +102,10 @@ export function readStoredReport(raw: string, context: ReportContext, parsed?: s
   if (parsed) {
     try {
       const saved = JSON.parse(parsed) as ParsedReport;
-      corrections = saved.items?.flatMap((item, index) => item.unlocated ? [] : [{ index, para: item.para, quote: item.quote, fix: item.fix }]) ?? [];
+      corrections = saved.items?.flatMap((item, index) => item.unlocated ? [] : [{ index, para: item.para, quote: item.quote }]) ?? [];
     } catch { /* A malformed cache has no locations; the raw reply is still read. */ }
   }
-  return parseReport(raw, { ...context, corrections });
+  return parseReport(raw, { draft: context.draft, corrections });
 }
 
 export interface PlacedItem<T extends ReportItem = ReportItem> {

@@ -18,8 +18,14 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const errors = watchErrors(page), stub = await stubFirebase(page);
     stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'done', createdAt: 2,
-      checks: { terra: { status: 'done' } }, reports: { 'terra-1': report('terra') } });
+      checks: { terra: { status: 'done' } }, reports: { 'terra-1': report('terra', JSON.stringify({ items: [items[1]] })) } });
     await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
+    await expect(page.locator('.pstatus')).toContainText('校验已完成');
+    await expect(page.locator('.hist[aria-current=page]')).toContainText('完成');
+    const card = page.locator(width < 860 ? '.plist .pitem' : '.pv .pitem');
+    await card.getByRole('button', { name: '接受', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'P2 正文', exact: true })).toHaveText('他拿着银钥匙。');
+    await card.getByRole('button', { name: '撤销', exact: true }).click();
     expect(stub.at(`${book}/${rootId}`)).toBeNull();
     await page.getByRole('button', { name: '修改稿复校', exact: true }).click();
     await expect(page.locator('[name=model][value=terra]')).toBeChecked();
@@ -37,8 +43,8 @@ for (const width of [1280, 390]) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const errors = watchErrors(page), stub = await stubFirebase(page);
     const failed = JSON.stringify({ dedupCompleted: false, items, summary: '缺少 report-opus-2.json' });
-    stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'done', createdAt: 2,
-      checks: { open: { status: 'done' } },
+    stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'failed', createdAt: 2,
+      checks: { open: { status: 'failed', attempt: 1, error: '缺少 report-opus-2.json' } },
       reports: { 'open-1': report('open', failed) } });
     await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
     await expect(page.locator('.pstatus')).toContainText('失败');
@@ -52,7 +58,7 @@ for (const width of [1280, 390]) {
     stub.server(`${book}/${id}/checks/open/status`, 'failed');
     await page.getByRole('button', { name: '全部重新发送', exact: true }).click();
     await expect.poll(() => stub.at(`${book}/${id}/status`)).toBe('queued');
-    const corrected = { items: [{ ...items[0], para: 'P1', quote: '她把书书拿走。', fix: '她把书拿走。' }, items[1]] };
+    const corrected = { items: [{ ...items[0], para: 'P1', quote: '她把书书拿走。', fix: '她把书书放下。' }, items[1]] };
     for (const check of ['open', 'opus', 'terra']) {
       stub.server(`${book}/${id}/checks/${check}`, { status: 'done', attempt: 1 });
       stub.server(`${book}/${id}/reports/${check}-1`, { ...report(check), parsed: JSON.stringify(corrected) });

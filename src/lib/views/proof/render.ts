@@ -23,32 +23,20 @@ const STATUS: Record<Status, string> = { queued: '排队', sending: '发送中',
 export const when = (ms: number) => new Date(ms).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const badge = (status: Status) => `<span class="pst st-${status}">${STATUS[status]}</span>`;
 
-/** Validate saved reproof completions too, so an earlier false success stays retryable. */
-function checkedRecord(record: ProofRecord): ProofRecord {
-  if (!recheckSources(record.title).length) return record;
-  const checks = { ...record.checks }, errors: string[] = [];
-  for (const check of checksOf(record)) {
-    const latest = reportsOf(record, check).at(-1);
-    if (checks[check].status !== 'done' || !latest) continue;
-    const read = readReport(latest, record);
-    if (!read.ok) {
-      checks[check] = { ...checks[check], status: 'failed', error: read.error };
-      errors.push(`${checkLabel(check)}：${read.error}`);
-    }
-  }
-  return errors.length ? { ...record, checks, status: record.status === 'done' ? 'failed' : record.status,
-    error: record.status === 'done' ? errors.join('；') : record.error } : record;
-}
-
 export function historyHtml(records: ProofRecord[], current: string, href: (id: string) => string) {
   if (!records.length) return '<p class="muted hist-empty">还没有校稿记录。</p>';
-  return records.map(checkedRecord).map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
+  return records.map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
     `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${r.skipProse ? ' · 不验语病' : ''}</small></span></a>`).join('');
 }
 
 /** A stored report read again from its raw text (the raw text is what counts). */
-export const readReport = (report: ProofReport, record: Pick<ProofRecord, 'title' | 'draft'>): ReportResult =>
-  readStoredReport(report.report, record, report.parsed);
+export const readReport = (report: ProofReport, record: ProofRecord): ReportResult => {
+  const step = record.checks[report.check];
+  if (step?.status === 'failed' && step.attempt === report.attempt) {
+    return { ok: false, error: step.error || '此项校验失败' };
+  }
+  return readStoredReport(report.report, record, report.parsed);
+};
 
 function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
   const link = step.chat ? `<a href="${esc(step.chat)}" target="_blank" rel="noopener">打开对话 ↗</a>` : '';
@@ -62,7 +50,6 @@ function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
 /** The record's progress: one line per step, with links, reasons and, once the record has
  * ended (the watcher is not working on it), resend buttons. */
 export function statusHtml(record: ProofRecord) {
-  record = checkedRecord(record);
   const ended = ENDED.includes(record.status);
   const recheck = recheckSources(record.title).length > 0;
   const steps = [
