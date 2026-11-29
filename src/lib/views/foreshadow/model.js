@@ -50,8 +50,21 @@ export const visibleColumns = data => data.columns.filter(c => !HIDDEN_COLUMNS.h
 
 // Status filter value meaning "everything still open" (部分回收 stays visible; 已收 and 不需要 hide); the default view.
 export const OPEN = '!已收';
+const compareIds = (a, b) => a.localeCompare(b, 'zh', { numeric: true });
+// Rows in 伏笔ID order (numbers by value: 9 before 11). A row without an ID stays right after the row it follows
+// in the data, so a blank row added below another keeps its place.
+export function sortById(rows) {
+  const blocks = [];
+  for (const row of rows) {
+    if (row.author['伏笔ID']?.trim() || !blocks.length) blocks.push([row]); else blocks.at(-1).push(row);
+  }
+  const id = block => block[0].author['伏笔ID']?.trim() ?? '';
+  return blocks.map((block, i) => ({ block, i }))
+    .sort((a, b) => (!id(a.block) || !id(b.block) ? 0 : compareIds(id(a.block), id(b.block))) || a.i - b.i)
+    .flatMap(({ block }) => block);
+}
 export function filterRows(data, status = '', chapter = '') {
-  return data.rows.filter(r => {
+  return sortById(data.rows).filter(r => {
     const state = r.author['是否已收'] || '未标注';
     return (!status || (status === OPEN ? !CLOSED.has(state) : state === status)) && (!chapter || plantingChapters(r).includes(chapter));
   });
@@ -71,13 +84,18 @@ export function setCell(row, header, value) {
   if (header === '实际回收章节') row.derived.recovery_chapters = recoveryChapters(value);
 }
 
-// New row after `after` (or at the end), in the first sheet; 伏笔ID continues the numbering when IDs are numbers.
+// New row in the first sheet. When IDs are numbers, 伏笔ID continues the numbering and the row goes after the
+// highest-numbered row (its place in ID order); otherwise it goes after `after` (or at the end).
 export function addRow(data, after = null, preset = {}) {
   const sheet = after ? data.sheets.find(s => s.name === after.sheet) : data.sheets[0];
   const source_row = Math.max(0, ...data.rows.filter(r => r.sheet === sheet.name).map(r => r.source_row)) + 1;
   const row = { sheet: sheet.name, source_row, author: Object.fromEntries(data.columns.map(c => [c.header, ''])), derived: { recovery_chapters: [] } };
   const ids = data.rows.map(r => r.author['伏笔ID']).filter(id => /^\d+$/.test(id ?? '')).map(Number);
-  if ('伏笔ID' in row.author && ids.length) row.author['伏笔ID'] = String(Math.max(...ids) + 1);
+  if ('伏笔ID' in row.author && ids.length) {
+    const max = Math.max(...ids);
+    row.author['伏笔ID'] = String(max + 1);
+    after = data.rows.findLast(r => r.author['伏笔ID'] === String(max)) ?? after;
+  }
   for (const [header, value] of Object.entries(preset)) if (header in row.author) setCell(row, header, value);
   data.rows.splice(after ? data.rows.indexOf(after) + 1 : data.rows.length, 0, row);
   sheet.data_rows = data.rows.filter(r => r.sheet === sheet.name).length;

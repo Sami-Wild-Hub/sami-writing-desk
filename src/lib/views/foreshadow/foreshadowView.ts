@@ -38,7 +38,7 @@ class ForeshadowPanel {
     this.cloud = new ForeshadowCloud(host, state, () => this.render());
     host.root.innerHTML = '<main class="fsh"><header><h2>伏笔表</h2><span class="fsh-status" role="status"></span><details class="fsh-keys"><summary class="btn small">快捷键</summary><ul></ul></details></header>' +
       '<div class="fsh-notice"></div><div class="fsh-tools"></div><p class="fsh-empty-state" role="status" hidden></p><div class="fsh-scroll" role="region" aria-label="伏笔表，可横向滚动"><table><thead></thead><tbody></tbody></table></div></main>';
-    this.q('.fsh-keys ul').innerHTML = [['Enter', '下一行'], ['Shift+Enter', '上一行'], [`${ALT}Enter`, '换行'], ['Esc', '撤销本格'], [`${ALT}1 / 2 / 3 / 0`, '已收 / 部分回收 / 不需要 / 未收'], [`${ALT}S`, '选状态'], [`${MOD}Enter`, '在下面加行']]
+    this.q('.fsh-keys ul').innerHTML = [['Enter', '下一行'], ['Shift+Enter', '上一行'], [`${ALT}Enter`, '换行'], ['Esc', '撤销本格'], [`${ALT}1 / 2 / 3 / 0`, '已收 / 部分回收 / 不需要 / 未收'], [`${ALT}S`, '选状态'], [`${MOD}Enter`, '加行']]
       .map(([key, text]) => `<li><kbd>${key}</kbd> ${text}</li>`).join('');
     const root = host.root;
     root.addEventListener('click', this.click);
@@ -208,11 +208,13 @@ class ForeshadowPanel {
   private input = (event: Event) => {
     const target = event.target as HTMLElement;
     if (!(target instanceof HTMLTextAreaElement) || !target.matches('.fsh-input')) return;
-    this.fit([target]); this.schedule(target);
+    this.fit([target]);
+    // 伏笔ID saves when you leave the cell, not on a pause: a new ID moves the row, which shouldn't happen mid-typing.
+    if (target.dataset.col !== '伏笔ID') this.schedule(target);
   };
   private compose = (event: Event) => {
     this.composing = event.type === 'compositionstart';
-    if (!this.composing && event.target instanceof HTMLTextAreaElement && event.target.matches('.fsh-input')) this.schedule(event.target);
+    if (!this.composing && event.target instanceof HTMLTextAreaElement && event.target.matches('.fsh-input') && event.target.dataset.col !== '伏笔ID') this.schedule(event.target);
   };
   private focusin = (event: Event) => {
     const target = event.target as HTMLElement;
@@ -307,7 +309,7 @@ class ForeshadowPanel {
     try { select.showPicker(); } catch { /* older browsers: the focused select opens with Space or Alt+↓ */ }
   }
 
-  // New row below `tr` (or at the end); it keeps the current filters' chapter/status so it stays in view.
+  // New row (in ID order, or below `tr` when IDs aren't numbers); it keeps the current filters' chapter/status so it stays in view.
   private insertRow(tr: HTMLTableRowElement | null) {
     const data = this.cloud.data;
     if (!data || this.cloud.replacing) return;
