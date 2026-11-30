@@ -2,5 +2,5 @@
 // match the private Firebase sync (novelArchive/books/<slug>). Add one line per book.
 export const novelBooks = [
   { slug: 'maritime-story', title: 'Maritime Story' },
-  { slug: 'ashen-reins', title: 'Ashen' },
+  { slug: 'ashen-reins', title: 'Ashen Reins' },
 ] as const satisfies readonly { slug: string; title: string }[];
