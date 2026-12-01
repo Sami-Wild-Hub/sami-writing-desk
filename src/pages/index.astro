@@ -12,6 +12,7 @@ const spine = (title: string) => (title.match(/\b[A-Z]/g)?.join('') ?? title).sl
   <header class="site">
     <a class="logo" href={base}><i aria-hidden="true">离</i><b>小离总周报</b></a>
     <span class="sp"></span>
+    <a class="btn" href={withBase("/literary-events/")}>Literary Events</a>
     <span class="who" id="home-who"></span>
     <button type="button" class="btn" id="home-sign-in" hidden>登录</button>
     <div class="menu-wrap">
