@@ -22,7 +22,14 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780802128997-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780802128997-M.jpg?default=false",
+      "bookAuthor": "Akwaeke Emezi",
+      "alternateIsbns": [
+        "9780802127358"
+      ],
+      "bookSource": "https://groveatlantic.com/book/freshwater/",
+      "bookRole": "related",
+      "coverSources": []
     },
     {
       "id": "seed-2",
@@ -44,7 +51,14 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9781668030639-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9781668030639-M.jpg?default=false",
+      "bookAuthor": "A.K. Blakemore",
+      "alternateIsbns": [],
+      "bookSource": "https://www.simonandschuster.com/books/The-Glutton/A-K-Blakemore/9781668030639",
+      "bookRole": "representative",
+      "coverSources": [
+        "https://d28hgpri8am2if.cloudfront.net/book_images/onix/cvr9781668030639/the-glutton-9781668030639_hr.jpg"
+      ]
     },
     {
       "id": "seed-3",
@@ -66,7 +80,12 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9781468309584-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9781468309584-M.jpg?default=false",
+      "bookAuthor": "John Yorke",
+      "alternateIsbns": [],
+      "bookSource": "https://www.abramsbooks.com/product/into-the-woods_9781468309584/",
+      "bookRole": "representative",
+      "coverSources": []
     },
     {
       "id": "seed-4",
@@ -88,7 +107,14 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593729304-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593729304-M.jpg?default=false",
+      "bookAuthor": "Nicole Dennis-Benn",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/735608/black-gold-by-nicole-dennis-benn/",
+      "bookRole": "featured",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593729304"
+      ]
     },
     {
       "id": "seed-5",
@@ -110,7 +136,19 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593801734-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593801734-M.jpg?default=false",
+      "bookAuthor": "Elif Shafak",
+      "alternateIsbns": [
+        "9780241745465",
+        "9780241745953"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/743979/in-one-brief-moment-all-eternity-by-elif-shafak/",
+      "bookRole": "featured",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593801734",
+        "https://images.randomhouse.com/cover/9780241745465",
+        "https://images.randomhouse.com/cover/9780241745953"
+      ]
     },
     {
       "id": "seed-6",
@@ -127,12 +165,17 @@
       "match": "按作品张力安排高潮与 beats。",
       "replay": "提供视频回顾；完整性及有效期待核实。",
       "url": "https://www.eventbrite.com/e/story-structure-not-always-three-acts-tickets-2002850830750",
-      "book": "",
-      "isbn": "",
+      "book": "Bitter Medicine",
+      "isbn": "9781616963842",
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": ""
+      "cover": "https://covers.openlibrary.org/b/isbn/9781616963842-M.jpg?default=false",
+      "bookAuthor": "Mia Tsai",
+      "alternateIsbns": [],
+      "bookSource": "https://tachyonpublications.com/product/bitter-medicine/",
+      "bookRole": "representative",
+      "coverSources": []
     },
     {
       "id": "seed-7",
@@ -154,7 +197,14 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9781101442203-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9781101442203-M.jpg?default=false",
+      "bookAuthor": "Adam Foulds",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/307443/the-quickening-maze-by-adam-foulds/",
+      "bookRole": "representative",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9781101442203"
+      ]
     },
     {
       "id": "seed-8",
@@ -171,12 +221,20 @@
       "match": "叙事视角与人物魅力。",
       "replay": "课程提供录像；有效期待核实。",
       "url": "https://centerforfiction.org/group-workshop/sympathy-for-the-devil-charming-villains-with-hilary-davidson/",
-      "book": "",
-      "isbn": "",
+      "book": "The Damage Done",
+      "isbn": "9780765326973",
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": ""
+      "cover": "https://covers.openlibrary.org/b/isbn/9780765326973-M.jpg?default=false",
+      "bookAuthor": "Hilary Davidson",
+      "alternateIsbns": [
+        "9780765368362",
+        "9780765336392"
+      ],
+      "bookSource": "https://www.hilarydavidson.com/the-damage-done.html",
+      "bookRole": "representative",
+      "coverSources": []
     },
     {
       "id": "seed-9",
@@ -198,7 +256,14 @@
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593300558-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593300558-M.jpg?default=false",
+      "bookAuthor": "Jacqueline Crooks",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/690548/fire-rush-by-jacqueline-crooks/",
+      "bookRole": "representative",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593300558"
+      ]
     },
     {
       "id": "seed-10",
@@ -215,12 +280,17 @@
       "match": "构建各自独立又相互冲突的人物视角。",
       "replay": "提供回放；有效期待核实。",
       "url": "https://www.arvon.org/writing-courses/courses-retreats/masterclass-polyphonic-fiction/",
-      "book": "",
-      "isbn": "",
+      "book": "The Benefactors",
+      "isbn": "9781399741705",
       "recorded": false,
       "status": "报名待复核",
       "checked": "",
-      "cover": ""
+      "cover": "https://covers.openlibrary.org/b/isbn/9781399741705-M.jpg?default=false",
+      "bookAuthor": "Wendy Erskine",
+      "alternateIsbns": [],
+      "bookSource": "https://books.google.com/books/about/The_Benefactors.html?id=VBVp0QEACAAJ",
+      "bookRole": "representative",
+      "coverSources": []
     },
     {
       "id": "seed-11",
@@ -242,7 +312,14 @@
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593243084-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593243084-M.jpg?default=false",
+      "bookAuthor": "Alan Hollinghurst",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/673313/our-evenings-by-alan-hollinghurst/9780593243084/",
+      "bookRole": "featured",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593243084"
+      ]
     },
     {
       "id": "seed-12",
@@ -264,7 +341,17 @@
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593490167-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593490167-M.jpg?default=false",
+      "bookAuthor": "Rebecca Makkai",
+      "alternateIsbns": [
+        "9780593490150"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/697303/i-have-some-questions-for-you-by-rebecca-makkai/",
+      "bookRole": "featured",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593490167",
+        "https://images.randomhouse.com/cover/9780593490150"
+      ]
     },
     {
       "id": "seed-13",
@@ -286,7 +373,14 @@
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9781639734672-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9781639734672-M.jpg?default=false",
+      "bookAuthor": "Tan Twan Eng",
+      "alternateIsbns": [
+        "9781639731930"
+      ],
+      "bookSource": "https://www.bloomsbury.com/us/house-of-doors-9781639734672/",
+      "bookRole": "featured",
+      "coverSources": []
     },
     {
       "id": "seed-14",
@@ -308,7 +402,14 @@
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9780593687567-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593687567-M.jpg?default=false",
+      "bookAuthor": "Elif Shafak",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/743978/there-are-rivers-in-the-sky-by-elif-shafak/",
+      "bookRole": "related",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593687567"
+      ]
     },
     {
       "id": "seed-15",
@@ -330,7 +431,14 @@
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": "https://covers.openlibrary.org/b/isbn/9781787335370-M.jpg?default=false"
+      "cover": "https://covers.openlibrary.org/b/isbn/9781787335370-M.jpg?default=false",
+      "bookAuthor": "Kae Tempest",
+      "alternateIsbns": [],
+      "bookSource": "https://store.kaetempest.com/products/having-spent-life-seeking-hardback",
+      "bookRole": "related",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9781787335370"
+      ]
     },
     {
       "id": "seed-16",
@@ -348,11 +456,19 @@
       "replay": "录像链接待复核。",
       "url": "https://www.youtube.com/watch?v=7vWxCrUhpMI",
       "book": "This Strange Eventful History",
-      "isbn": "",
+      "isbn": "9780393635041",
       "recorded": true,
       "status": "回放待复核",
       "checked": "",
-      "cover": ""
+      "cover": "https://covers.openlibrary.org/b/isbn/9780393635041-M.jpg?default=false",
+      "bookAuthor": "Claire Messud",
+      "alternateIsbns": [
+        "9781324110408"
+      ],
+      "bookSource": "https://wwnorton.co.uk/books/9780393635041-this-strange-eventful-history",
+      "bookRole": "featured",
+      "coverSources": []
     }
-  ]
+  ],
+  "coverMetadataUpdated": "2026-11-30"
 }
