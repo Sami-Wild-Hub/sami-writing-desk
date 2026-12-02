@@ -15,7 +15,7 @@ import { chapterName, nextTitle } from './compose.ts';
 import { proofDraft, fields, signature, type DraftFields } from './draft.ts';
 import { updateResult } from './result.ts';
 import { ProofEditor } from './editor.ts';
-import { displayTitle, recheckSources, recheckTitle } from './task.ts';
+import { displayTitle, recheckProse, recheckSources, recheckTitle } from './task.ts';
 
 const ID = /^\d{8}-\d{6}-[0-9a-z]{4}$/;
 interface ProofMemo {
@@ -23,6 +23,8 @@ interface ProofMemo {
   models: ModelId[];
   titleEdited?: boolean;
   recheckOf?: string[];
+  /** The revision recheck also checks 语病, not only mechanical errors. */
+  recheckProse?: boolean;
   /** Per record: the report chosen for each check, and the item filter. */
   report: Record<string, Record<string, string>>; filter: Record<string, Filter>; kind: Record<string, KindFilter>; y?: number;
 }
@@ -133,7 +135,7 @@ class ProofPanel {
     delete this.main.dataset.record;
     const modelOptions = `<fieldset class="pmodels"><legend>校稿模型</legend>${MODELS.map((model) => `<label class="poption"><input type="checkbox" name="model" value="${model.id}"${this.st.models.includes(model.id) ? ' checked' : ''}>${esc(model.label)}</label>`).join('')}</fieldset>`;
     this.main.innerHTML = this.head(recheck ? '修改稿复校' : '新校稿', '', recheck ? '<button type="button" class="btn" data-cancel-recheck>取消复校</button>' : '') +
-      (recheck ? '<p class="hint">已载入当前修改后的正文，可在此粘贴最新版本。只查新出现的机械文字错误；原报告只用于去重，不再重复旧反馈。</p>' :
+      (recheck ? `<p class="hint">已载入当前修改后的正文，可在此粘贴最新版本。只查新出现的${this.st.recheckProse ? '机械文字错误和语病' : '机械文字错误'}；原报告只用于去重，不再重复旧反馈。</p>` :
         `<div class="seg psource" role="group" aria-label="稿子从哪来">${seg('paste', '贴入或上传')}${seg('drive', '从 Drive 取')}</div>`) +
       (drive ? '<label class="field"><span>章节</span><input type="text" name="driveName" maxlength="200" placeholder="如：第22章" autocomplete="off"></label>' : '') +
       '<label class="field"><span>标题</span><input type="text" name="title" maxlength="100" placeholder="如：C23 初稿" autocomplete="off"></label>' +
@@ -141,10 +143,10 @@ class ProofPanel {
         ? '<p class="hint">后台让本机 Luna 用 Google Drive 只读查找这一章，取到后接着校。</p>'
         : '<label class="field"><span>新稿</span><textarea name="draft" rows="16" placeholder="把新稿贴在这里"></textarea></label>' +
           '<p class="hint">每个非空行算一段，# 开头的标题行不算。</p>') +
-      modelOptions + (recheck ? '' : '<label class="poption"><input type="checkbox" name="skipProse">不验语病</label>') +
+      modelOptions + (recheck ? '<label class="poption"><input type="checkbox" name="recheckProse">复校也查语病</label>' : '<label class="poption"><input type="checkbox" name="skipProse">不验语病</label>') +
       `<div class="prow-tools">${drive ? '' : '<label class="btn file">上传文件<input type="file" accept=".txt,.md,text/plain,text/markdown"></label><span class="count" data-count></span>'}` +
       `<span class="sp"></span><button type="button" class="btn primary" data-send>${recheck ? '发送复校' : '发送校稿'}</button></div>` +
-      `<p class="hint">${recheck ? '仅发送一次机械复校，不读取历史 KB 或其他章节。' : '每个勾选的模型分别校稿，结果回来自动显示。'}</p>` +
+      `<p class="hint">${recheck ? (this.st.recheckProse ? '机械复校之外另查病句（成分、搭配、语序、杂糅、指代等）；对白、口语和有意的文学表达不算语病。不读取历史 KB 或其他章节。' : '仅发送一次机械复校，不读取历史 KB 或其他章节。') : '每个勾选的模型分别校稿，结果回来自动显示。'}</p>` +
       '<p class="perr" role="alert" data-err hidden></p>';
     const bind = (name: 'title' | 'draft' | 'driveName', after = () => {}) => {
       const field = this.main.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name=${name}]`);
@@ -164,6 +166,11 @@ class ProofPanel {
     if (skipProse) {
       skipProse.checked = this.st.skipProse;
       skipProse.addEventListener('change', () => { this.rememberModels(this.st.skipProse, this.st.models); this.st.skipProse = skipProse.checked; this.st.models = this.rememberedModels(this.st.skipProse); this.persistDraft(); this.renderCompose(); });
+    }
+    const proseRecheck = this.main.querySelector<HTMLInputElement>('[name=recheckProse]');
+    if (proseRecheck) {
+      proseRecheck.checked = !!this.st.recheckProse;
+      proseRecheck.addEventListener('change', () => { this.st.recheckProse = proseRecheck.checked; this.persistDraft(); this.renderCompose(); });
     }
     this.main.querySelectorAll<HTMLInputElement>('[name=model]').forEach((input) => input.addEventListener('change', () => {
       this.st.models = [...this.main.querySelectorAll<HTMLInputElement>('[name=model]:checked')].map((item) => item.value).filter(isModelId);
@@ -225,7 +232,7 @@ class ProofPanel {
     err.textContent = problem;
     if (problem) return;
     const now = Date.now();
-    const record = queuedRecord({ id: newId(now), title: recheck?.length ? recheckTitle(title, recheck) : title, createdAt: now, source, draft: this.st.draft, driveName, skipProse: recheck?.length ? false : this.st.skipProse }, checks);
+    const record = queuedRecord({ id: newId(now), title: recheck?.length ? recheckTitle(title, recheck, !!this.st.recheckProse) : title, createdAt: now, source, draft: this.st.draft, driveName, skipProse: recheck?.length ? false : this.st.skipProse }, checks);
     const submitted = signature(this.st), context = this.context;
     this.sending = true;
     button.disabled = true;
@@ -242,7 +249,7 @@ class ProofPanel {
     }
     const unchanged = signature(this.st) === submitted && (!this.disposed || signature(this.local.load() as DraftFields) === submitted);
     if (unchanged) {
-      this.st.title = this.st.draft = this.st.driveName = ''; this.st.titleEdited = false; this.st.skipProse = false; this.st.models = this.rememberedModels(false); delete this.st.recheckOf; this.persistDraft();
+      this.st.title = this.st.draft = this.st.driveName = ''; this.st.titleEdited = false; this.st.skipProse = false; this.st.models = this.rememberedModels(false); delete this.st.recheckOf; delete this.st.recheckProse; this.persistDraft();
     }
     if (unchanged && !this.disposed && this.visible && !this.open && context?.latest()) this.host.go({ view: 'proof', doc: record.id }, 'nav');
     else this.host.toast('校稿已发送', { label: '打开记录', action: () => this.host.go({ view: 'proof', doc: record.id }, 'nav') });
@@ -257,7 +264,7 @@ class ProofPanel {
     this.editor.record = record;
     const paras = this.editor.paras;
     const from = record.source === 'drive' ? `Drive：${esc(record.driveName ?? '')}` : '贴入';
-    const meta = `${esc(when(record.createdAt))} · ${from} · ${paras.length ? `${paras.length} 段` : '待取稿'}${record.skipProse ? ' · 不验语病' : ''}`;
+    const meta = `${esc(when(record.createdAt))} · ${from} · ${paras.length ? `${paras.length} 段` : '待取稿'}${record.skipProse ? ' · 不验语病' : ''}${recheckProse(record.title) ? ' · 复校含语病' : ''}`;
     // While the watcher works on a record it is not deleted (its writes would bring parts back).
     const idle = record.status === 'queued' || ENDED.includes(record.status);
     const tools = idle ? (ENDED.includes(record.status) && reportsOf(record).length && paras.length ? '<button type="button" class="btn primary" data-recheck>修改稿复校</button>' : '') + '<button type="button" class="btn" data-delete>删除</button>' : '';
@@ -283,6 +290,7 @@ class ProofPanel {
     if ((this.st.draft || this.st.title || this.st.driveName) && !confirm('已有未发送校稿草稿。用当前修改稿替换它并开始复校？')) return;
     const root = recheckSources(record.title)[0] ?? record.id;
     this.st.recheckOf = root === record.id ? [root] : [root, record.id];
+    this.st.recheckProse = recheckProse(record.title);
     const used = checksOf(record).filter(isModelId);
     this.st.models = used.length ? used : ['open'];
     this.st.source = 'paste'; this.st.driveName = ''; this.st.skipProse = false;
@@ -373,7 +381,7 @@ class ProofPanel {
     }
     if (button?.matches('[data-recheck]')) return this.startRecheck();
     if (button?.matches('[data-cancel-recheck]')) {
-      delete this.st.recheckOf; this.st.models = this.rememberedModels(this.st.skipProse); this.persistDraft(); return this.renderCompose();
+      delete this.st.recheckOf; delete this.st.recheckProse; this.st.models = this.rememberedModels(this.st.skipProse); this.persistDraft(); return this.renderCompose();
     }
     if (button?.matches('[data-send]')) return void this.send(button);
     if (button?.matches('[data-resend]')) return void this.resend(button.dataset.resend!);
