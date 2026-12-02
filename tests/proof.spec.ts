@@ -36,11 +36,11 @@ async function legacy(page: Page, stub: Stub, skipProse = false) {
   return id;
 }
 
-async function create(page: Page, title = 'C23 初稿', skipProse = false) {
+async function create(page: Page, title = 'C23 初稿') {
   await page.goto('book/?book=maritime-story&view=proof');
   await expect(view(page).getByRole('heading', { name: '新校稿' })).toBeVisible();
-  await expect(view(page).getByLabel('不验语病')).not.toBeChecked();
-  if (skipProse) await view(page).getByLabel('不验语病').check();
+  await expect(view(page).getByLabel('只查文字')).not.toBeChecked();
+  await expect(view(page).getByLabel('不验语病')).toHaveCount(0);
   await view(page).getByLabel('标题').fill(title);
   await view(page).getByLabel('新稿').fill(draft);
   await expect(view(page).locator('[data-count]')).toHaveText('4 段');
@@ -50,7 +50,7 @@ async function create(page: Page, title = 'C23 初稿', skipProse = false) {
   return new URL(page.url()).searchParams.get('doc')!;
 }
 
-test('new requests choose models, reject an empty selection, and remember each prose mode separately', async ({ page }) => {
+test('new requests choose models, reject an empty selection, and remember each scope separately', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const stub = await stubFirebase(page);
   await page.goto('book/?book=maritime-story&view=proof');
@@ -68,12 +68,12 @@ test('new requests choose models, reject an empty selection, and remember each p
   const recordId = new URL(page.url()).searchParams.get('doc')!;
   expect(stub.at(`${book}/${recordId}/checks`)).toEqual({ open: { status: 'queued' }, opus: { status: 'queued' }, terra: { status: 'queued' } });
   await page.goto('book/?book=maritime-story&view=proof');
-  await form.getByLabel('不验语病').check();
+  await form.getByLabel('只查文字').check();
   await expect(form.getByLabel('GPT chat')).toBeChecked();
   await expect(form.getByLabel('Opus 5.5 high')).not.toBeChecked();
   await expect(form.getByLabel('Terra 6.1 max')).not.toBeChecked();
   await form.getByLabel('Terra 6.1 max').check();
-  await form.getByLabel('不验语病').uncheck();
+  await form.getByLabel('只查文字').uncheck();
   await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
   await expect(form.getByLabel('Terra 6.1 max')).toBeChecked();
 });
@@ -168,6 +168,7 @@ test('an existing paste record retains both checks beside the draft', async ({ p
   await expect(history).toHaveCount(1);
   await expect(history).toContainText('完成');
   await expect(history).not.toContainText('不验语病');
+  await expect(history).not.toContainText('只查文字');
   await history.click();
   await expect(items(page)).toHaveCount(3);
   expect(errors).toEqual([]);
@@ -220,16 +221,17 @@ test('a failed check says why; resending it queues it again and keeps the old re
   await page.reload();
   await expect(view(page).locator('.hist-list a')).toContainText('不验语病');
   await view(page).locator('.side').getByRole('link', { name: '＋ 新校稿' }).click();
-  await expect(view(page).getByLabel('不验语病')).not.toBeChecked();
+  await expect(view(page).getByLabel('只查文字')).not.toBeChecked();
+  await expect(view(page).getByLabel('不验语病')).toHaveCount(0);
 });
 
 test('a Drive request names the chapter; the fetched draft shows when it arrives', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const stub = await stubFirebase(page);
   await page.goto('book/?book=maritime-story&view=proof');
-  await view(page).getByLabel('不验语病').check();
+  await view(page).getByLabel('只查文字').check();
   await view(page).getByRole('button', { name: '从 Drive 取' }).click();
-  await expect(view(page).getByLabel('不验语病')).toBeChecked();
+  await expect(view(page).getByLabel('只查文字')).toBeChecked();
   await expect(view(page).getByLabel('新稿')).toHaveCount(0);
   await view(page).getByLabel('标题').fill('C22 原稿');
   await view(page).getByRole('button', { name: '发送校稿' }).click();
@@ -238,7 +240,9 @@ test('a Drive request names the chapter; the fetched draft shows when it arrives
   await view(page).getByRole('button', { name: '发送校稿' }).click();
   await expect(view(page).locator('.phead .meta')).toContainText('Drive：C22 · 待取稿');
   const id = new URL(page.url()).searchParams.get('doc')!;
-  expect(stub.at(`${book}/${id}`)).toMatchObject({ source: 'drive', driveName: 'C22', skipProse: true, status: 'queued' });
+  expect(stub.at(`${book}/${id}`)).toMatchObject({ title: 'C22 原稿 [只查文字]', source: 'drive', driveName: 'C22', skipProse: false, status: 'queued' });
+  await expect(view(page).locator('.phead h2')).toHaveText('C22 原稿');
+  await expect(view(page).locator('.phead .meta')).toContainText('只查文字');
   expect(stub.at(`${book}/${id}/draft`)).toBeNull();
   await expect(view(page).locator('.pnote')).toContainText('新稿还没取到');
 

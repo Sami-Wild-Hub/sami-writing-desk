@@ -36,7 +36,7 @@ export interface ProofReport {
 export interface ProofRecord {
   id: string; title: string; createdAt: number; updatedAt: number;
   source: 'paste' | 'drive';
-  /** Set at creation; resends use the same MC option. */
+  /** Legacy: true on old records that skipped Tag 文字. New records store false; the scope is in the title. */
   skipProse?: boolean;
   /** The draft: pasted, or fetched from Drive by the watcher. */
   draft?: string;

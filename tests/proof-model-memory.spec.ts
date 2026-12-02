@@ -8,18 +8,18 @@ test('refresh and consecutive sends select the memory for the restored/reset mod
   await page.goto('book/?book=maritime-story&view=proof');
   const model = (id: string) => page.locator(`[name=model][value=${id}]`);
   await model('open').uncheck(); await model('opus').check();
-  await page.locator('[name=skipProse]').check();
+  await page.locator('[name=textOnly]').check();
   await model('open').uncheck(); await model('terra').check();
   await page.getByLabel('标题', { exact: true }).fill('模式记忆');
   await page.getByLabel('新稿', { exact: true }).fill('稿子。');
   await page.reload();
-  await expect(page.locator('[name=skipProse]')).toBeChecked();
+  await expect(page.locator('[name=textOnly]')).toBeChecked();
   await expect(model('terra')).toBeChecked(); await expect(model('opus')).not.toBeChecked();
   await page.locator('[data-send]').click();
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toBeTruthy();
   await page.getByRole('button', { name: '历史', exact: true }).click();
   await page.locator('[data-view=proof] .new').click();
-  await expect(page.locator('[name=skipProse]')).not.toBeChecked();
+  await expect(page.locator('[name=textOnly]')).not.toBeChecked();
   await expect(model('opus')).toBeChecked(); await expect(model('terra')).not.toBeChecked();
   await page.getByLabel('标题', { exact: true }).fill('第二次');
   await page.getByLabel('新稿', { exact: true }).fill('第二稿。');
@@ -29,7 +29,7 @@ test('refresh and consecutive sends select the memory for the restored/reset mod
   expect(rows.map(r => Object.keys(r.checks))).toEqual([['terra'], ['opus']]);
   await page.getByRole('button', { name: '历史', exact: true }).click();
   await page.locator('[data-view=proof] .new').click();
-  await page.locator('[name=skipProse]').check();
+  await page.locator('[name=textOnly]').check();
   await expect(model('terra')).toBeChecked(); await expect(model('opus')).not.toBeChecked();
 });
 
