@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { findQuote, paraNumber, splitParagraphs } from '../src/lib/views/proof/paragraphs.ts';
 import { parseReport, placeItems } from '../src/lib/views/proof/report.ts';
 import { newId, queuedRecord, reportsOf } from '../src/lib/views/proof/store.ts';
-import { CHECKS, TASKS, manuscriptTask, openTask, recheckTitle, recheckSources, recheckProse, displayTitle } from '../src/lib/views/proof/task.ts';
+import { CHECKS, TASKS, manuscriptTask, openTask, recheckTitle, recheckSources, displayTitle, proofTitle, scopeOf } from '../src/lib/views/proof/task.ts';
 import { MODELS } from '../src/lib/views/proof/models.ts';
 
 const cli = fileURLToPath(new URL('../src/lib/views/proof/cli.ts', import.meta.url));
@@ -199,14 +199,14 @@ test('items are placed in text order; a quote not in its paragraph is kept unpla
 });
 
 
-test('revision recheck routes through one open check and never invokes full MC', () => {
+test('revision recheck defaults to 只查文字 and never invokes full MC', () => {
   const id = '20261128-010151-aa91';
   const title = recheckTitle('C25 · 修改稿复校', [id]);
   assert.deepEqual(recheckSources(title), [id]);
   assert.equal(displayTitle(title), 'C25 · 修改稿复校');
   const input = { slug: 'maritime-story', title, draft: '甲。\n乙。', check: 'open', skipProse: false };
   const task = openTask({ ...input, paras: splitParagraphs(input.draft) });
-  assert.match(task, /修改稿复校（仅机械校勘）/);
+  assert.match(task, /修改稿复校（只查文字：机械错误、语病、错别字）/);
   assert.match(task, /旧报告里的任何已讨论问题一律不再报告/);
   assert.match(task, /proofdesk\/maritime-story\/20261128-010151-aa91\//);
   assert.doesNotMatch(task, /contracts\/manuscript-check|novels\/maritime-story\/kb\//);
@@ -217,31 +217,53 @@ test('revision recheck routes through one open check and never invokes full MC',
   assert.deepEqual(Object.keys(record.checks), ['open']);
 });
 
-test('revision recheck can also check 语病; the option rides in the title before the source marker', () => {
+test('查所有 / 只查文字 ride in the title; there is no scope that skips 语病', () => {
   const ids = ['20261128-010151-aa91', '20261128-010152-aa92'];
-  const plain = recheckTitle('C25 · 修改稿复校', ids);
-  const prose = recheckTitle('C25 · 修改稿复校', ids, true);
-  assert.equal(prose, 'C25 · 修改稿复校 [校语病] [复校来源:20261128-010151-aa91,20261128-010152-aa92]');
-  assert.deepEqual(recheckSources(prose), ids);
-  assert.equal(displayTitle(prose), 'C25 · 修改稿复校');
-  assert.equal(recheckProse(prose), true);
-  assert.equal(recheckProse(plain), false);
-  assert.equal(recheckProse('C25 [校语病]'), false);
-  assert.equal(displayTitle('C25 [校语病]'), 'C25 [校语病]');
-  assert.equal(recheckTitle(prose, ids, false), plain);
   const paras = splitParagraphs('甲。\n乙。');
-  const mechanical = openTask({ slug: 'maritime-story', title: plain, paras });
-  const withProse = openTask({ slug: 'maritime-story', title: prose, paras });
-  assert.match(mechanical, /^# 修改稿复校（仅机械校勘）/);
-  assert.doesNotMatch(mechanical, /语病/);
-  assert.match(withProse, /^# 修改稿复校（机械校勘＋语病）/);
-  assert.match(withProse, /本次另加语病检查：成分残缺或赘余、搭配不当/);
-  assert.match(withProse, /人物对白、口语化叙述、方言、有意的倒装/);
-  assert.match(withProse, /从未报告过的机械错误或语病/);
-  assert.match(withProse, /"title": "C25 · 修改稿复校"/);
-  assert.doesNotMatch(withProse, /\[校语病\]|contracts\/manuscript-check/);
-  const input = { slug: 'maritime-story', title: prose, draft: '甲。\n乙。', check: 'opus', skipProse: false };
+  const task = (title, check = 'open') => TASKS[check]({ slug: 'maritime-story', title, paras });
+  // New proofs: full MC by default, 只查文字 marked.
+  assert.equal(proofTitle('C23 初稿', 'all'), 'C23 初稿');
+  assert.equal(proofTitle('C23 初稿', 'text'), 'C23 初稿 [只查文字]');
+  assert.equal(scopeOf('C23 初稿'), 'all');
+  assert.equal(scopeOf('C23 初稿 [只查文字]'), 'text');
+  assert.equal(displayTitle('C23 初稿 [只查文字]'), 'C23 初稿');
+  for (const check of ['open', 'manuscript']) {
+    const text = task('C23 初稿 [只查文字]', check);
+    assert.equal(text, task('C23 初稿', check) + '\n本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充。\n');
+    assert.doesNotMatch(text, /\[只查文字\]|跳过 Tag `文字`/);
+  }
+  // Rechecks: 只查文字 by default (unmarked, like every earlier recheck), 查所有 marked.
+  const textTitle = recheckTitle('C25 · 修改稿复校', ids);
+  const allTitle = recheckTitle('C25 · 修改稿复校', ids, 'all');
+  assert.equal(textTitle, 'C25 · 修改稿复校 [复校来源:20261128-010151-aa91,20261128-010152-aa92]');
+  assert.equal(allTitle, 'C25 · 修改稿复校 [查所有] [复校来源:20261128-010151-aa91,20261128-010152-aa92]');
+  assert.deepEqual(recheckSources(allTitle), ids);
+  assert.equal(displayTitle(allTitle), 'C25 · 修改稿复校');
+  assert.equal(scopeOf(textTitle), 'text');
+  assert.equal(scopeOf(allTitle), 'all');
+  assert.equal(scopeOf('C25 [校语病] [复校来源:20261128-010151-aa91]'), 'text');
+  assert.equal(displayTitle('C25 [校语病] [复校来源:20261128-010151-aa91]'), 'C25');
+  assert.equal(recheckTitle(allTitle, ids, 'text'), textTitle);
+  const text = task(textTitle);
+  assert.match(text, /^# 修改稿复校（只查文字：机械错误、语病、错别字）/);
+  assert.match(text, /同时查语病：成分残缺或赘余、搭配不当/);
+  assert.match(text, /人物对白、口语化叙述、方言、有意的倒装/);
+  assert.match(text, /不读 Novel Archivist、其他章节、Seed 或历史 KB/);
+  assert.match(text, /从未报告过的机械错误、语病或错别字/);
+  const all = task(allTitle, 'terra');
+  assert.match(all, /^# 修改稿复校（查所有：完整 MC）/);
+  assert.match(all, /contracts\/manuscript-check\/semantic\.md/);
+  assert.match(all, /历史 KB：novels\/maritime-story\/kb\//);
+  assert.match(all, /proofdesk\/maritime-story\/20261128-010152-aa92\//);
+  assert.match(all, /旧报告里的任何已讨论问题一律不再报告/);
+  assert.match(all, /\{"title": "C25 · 修改稿复校", "dedupCompleted": true, "items"/);
+  assert.match(all, /kind：MC 的一个主 Tag，文字 \/ 连续性 \/ 人物 \/ 世界设定 \/ 推演 \/ 资料补充/);
+  assert.match(all, /标题：C25 · 修改稿复校\n/);
+  assert.doesNotMatch(all, /\[查所有\]|\[复校来源|本次只查 Tag/);
+  const input = { slug: 'maritime-story', title: allTitle, draft: '甲。\n乙。', check: 'opus', skipProse: false };
   const output = spawnSync(process.execPath, [cli, 'task'], { input: JSON.stringify(input), encoding: 'utf8' });
   assert.equal(output.status, 0);
-  assert.equal(output.stdout, withProse);
+  assert.equal(output.stdout, task(allTitle, 'opus'));
+  // A full-MC recheck reply still has to confirm deduplication.
+  assert.equal(parseReport(JSON.stringify({ items: [] }), { title: allTitle }).ok, false);
 });

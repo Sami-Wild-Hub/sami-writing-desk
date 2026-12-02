@@ -6,7 +6,7 @@ import { esc } from '../../archive/ui.ts';
 import { paraNumber, type Para } from './paragraphs.ts';
 import { readStoredReport, placeItems, type PlacedItem, type ReportItem, type ReportResult } from './report.ts';
 import { checksOf, ENDED, reportsOf, type ProofRecord, type ProofReport, type Status, type Step } from './store.ts';
-import { KINDS, LEVELS, displayTitle, recheckProse, recheckSources, type Check } from './task.ts';
+import { KINDS, LEVELS, SCOPE_LABEL, displayTitle, recheckSources, scopeOf, type Check } from './task.ts';
 import { MODELS, modelConfig } from './models.ts';
 import { sentenceDiff } from './diff.ts';
 import { replacement } from './edit.ts';
@@ -23,10 +23,17 @@ const STATUS: Record<Status, string> = { queued: '排队', sending: '发送中',
 export const when = (ms: number) => new Date(ms).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const badge = (status: Status) => `<span class="pst st-${status}">${STATUS[status]}</span>`;
 
+/** The record's check scope beside its title: legacy 不验语病, 只查文字, or 查所有 on a recheck. */
+export function scopeNote(record: Pick<ProofRecord, 'title' | 'skipProse'>) {
+  if (record.skipProse) return '不验语病';
+  const scope = scopeOf(record.title);
+  return scope === 'text' || recheckSources(record.title).length ? SCOPE_LABEL[scope] : '';
+}
+
 export function historyHtml(records: ProofRecord[], current: string, href: (id: string) => string) {
   if (!records.length) return '<p class="muted hist-empty">还没有校稿记录。</p>';
   return records.map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
-    `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${r.skipProse ? ' · 不验语病' : ''}${recheckProse(r.title) ? ' · 复校含语病' : ''}</small></span></a>`).join('');
+    `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${scopeNote(r) ? ` · ${scopeNote(r)}` : ''}</small></span></a>`).join('');
 }
 
 /** A stored report read again from its raw text (the raw text is what counts). */
@@ -50,7 +57,7 @@ export function statusHtml(record: ProofRecord) {
   const recheck = recheckSources(record.title).length > 0;
   const steps = [
     record.source === 'drive' && record.fetch ? stepHtml(`取稿：${record.driveName ?? ''}`, about('fetch'), record.fetch, '') : '',
-    ...checksOf(record).map((c) => stepHtml(recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c), recheck ? (recheckProse(record.title) ? '机械文字错误及语病，旧报告去重' : '仅机械文字错误，旧报告去重') : about(c), record.checks[c]!, ended ? c : '')),
+    ...checksOf(record).map((c) => stepHtml(recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c), recheck ? (scopeOf(record.title) === 'all' ? '查所有：完整 MC，旧报告去重' : '只查文字：机械错误、语病、错别字，旧报告去重') : about(c), record.checks[c]!, ended ? c : '')),
   ];
   const all = ended ? '<button type="button" class="btn" data-resend="">全部重新发送</button>' : '';
   return `<section class="pstatus" aria-label="校稿进度" aria-live="polite"><div class="pstatus-head">${badge(record.status)}` +

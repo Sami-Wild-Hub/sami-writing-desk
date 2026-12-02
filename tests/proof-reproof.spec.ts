@@ -136,38 +136,39 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('the 复校也查语病 toggle is saved in the title and carried into the next reproof', async ({ page }) => {
+test('a recheck starts at 只查文字, can switch to 查所有, and a recheck of it keeps that scope', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const errors = watchErrors(page), stub = await stubFirebase(page);
   const parsed = JSON.stringify({ items: [items[1]] });
   stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'done', createdAt: 2,
     checks: { opus: { status: 'done' } }, reports: { 'opus-1': { ...report('opus', parsed), parsed } } });
   await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
-  await expect(page.locator('.phead .meta')).not.toContainText('语病');
+  await expect(page.locator('.phead .meta')).toContainText('只查文字');
   await page.getByRole('button', { name: '修改稿复校', exact: true }).click();
-  const toggle = page.getByRole('checkbox', { name: '复校也查语病' });
-  await expect(toggle).not.toBeChecked();
+  const toggle = page.getByRole('checkbox', { name: '只查文字' });
+  await expect(toggle).toBeChecked();
+  await expect(page.locator('[data-scope-hint]')).toContainText('机械错误、语病、错别字');
   await expect(page.locator('[name=skipProse]')).toHaveCount(0);
-  await toggle.check();
-  await expect(page.locator('.pmain')).toContainText('机械文字错误和语病');
+  await toggle.uncheck();
+  await expect(page.locator('[data-scope-hint]')).toContainText('完整 MC');
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: '复校也查语病' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: '只查文字' })).not.toBeChecked();
   await page.getByRole('button', { name: '发送复校', exact: true }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).not.toBe(id);
   const created = new URL(page.url()).searchParams.get('doc')!;
-  await expect.poll(() => stub.at(`${book}/${created}/title`)).toBe(`修改稿复校 · 修改稿复校 [校语病] [复校来源:${rootId},${id}]`);
+  await expect.poll(() => stub.at(`${book}/${created}/title`)).toBe(`修改稿复校 · 修改稿复校 [查所有] [复校来源:${rootId},${id}]`);
   expect(stub.at(`${book}/${created}/skipProse`)).toBe(false);
   await expect(page.locator('.phead h2')).toHaveText('修改稿复校 · 修改稿复校');
-  await expect(page.locator('.phead .meta')).toContainText('复校含语病');
-  await expect(page.locator('.pstep')).toContainText('机械文字错误及语病');
-  await expect(page.locator('.hist[aria-current=page]')).toContainText('复校含语病');
+  await expect(page.locator('.phead .meta')).toContainText('查所有');
+  await expect(page.locator('.pstep')).toContainText('完整 MC，旧报告去重');
+  await expect(page.locator('.hist[aria-current=page]')).toContainText('查所有');
   stub.server(`${book}/${created}/status`, 'done');
   stub.server(`${book}/${created}/checks/opus`, { status: 'done' });
   stub.server(`${book}/${created}/reports/opus-1`, { ...report('opus', raw), parsed: raw });
   await page.getByRole('button', { name: '修改稿复校', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: '复校也查语病' })).toBeChecked();
-  await page.getByRole('checkbox', { name: '复校也查语病' }).uncheck();
+  await expect(page.getByRole('checkbox', { name: '只查文字' })).not.toBeChecked();
   await page.getByRole('button', { name: '取消复校', exact: true }).click();
-  await expect(page.locator('[name=skipProse]')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '只查文字' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: '发送校稿', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
