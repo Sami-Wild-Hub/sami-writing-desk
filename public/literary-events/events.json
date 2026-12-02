@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-01",
-  "note": "已同步活动追踪页的公开活动资料；个别详情页访问超时，保留各条上次核实日期。封面为活动作品或明确标注的相关作品；回放仅核实公开入口，未实际播放。",
+  "updated": "2026-12-02",
+  "note": "已同步活动追踪页的公开活动资料；部分活动已复核，其余保留各条上次核实日期。封面为活动作品或明确标注的相关作品；回放核实公开入口或官方索引，未实际播放。",
   "events": [
     {
       "id": "seed-1",
@@ -21,7 +21,7 @@
       "isbn": "9780802128997",
       "recorded": false,
       "status": "报名开放（Enroll）",
-      "checked": "2026-12-01",
+      "checked": "2026-12-02",
       "cover": "https://covers.openlibrary.org/b/isbn/9780802128997-M.jpg?default=false",
       "bookAuthor": "Akwaeke Emezi",
       "alternateIsbns": [
@@ -50,7 +50,7 @@
       "isbn": "9781668030639",
       "recorded": false,
       "status": "有报名入口；库存未核实",
-      "checked": "2026-11-30",
+      "checked": "2026-12-02",
       "cover": "https://covers.openlibrary.org/b/isbn/9781668030639-M.jpg?default=false",
       "bookAuthor": "A.K. Blakemore",
       "alternateIsbns": [],
@@ -419,6 +419,71 @@
       "coverSources": []
     },
     {
+      "id": "josh-silver-fruit-fly-2026",
+      "date": "2026-11-24",
+      "time": "6 AM",
+      "title": "Josh Silver on Fruit Fly",
+      "author": "Josh Silver × Jenna Seery",
+      "host": "Barnes & Noble · Poured Over",
+      "topic": "conversation",
+      "price": "free",
+      "cost": "Free",
+      "format": "English podcast · 47 min",
+      "description": "作家谈视角、创作与阅读；成人讽刺悬疑小说。",
+      "match": "研究不同视角如何改变读者对道德复杂人物的判断。可能涉及情节。",
+      "replay": "公开回放；未公布到期日",
+      "url": "https://podcasts.apple.com/us/podcast/josh-silver-on-fruit-fly/id1567969228?i=1000803772591",
+      "book": "Fruit Fly",
+      "isbn": "9798892426367",
+      "recorded": true,
+      "status": "官方节目索引已核实；单集链接本次未能打开，未实际播放",
+      "checked": "2026-12-02",
+      "cover": "https://covers.openlibrary.org/b/isbn/9798892426367-M.jpg?default=false",
+      "bookAuthor": "Josh Silver",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9798892426374"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/826827/fruit-fly-by-josh-silver/9798892426367/",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9798892426367"
+      ],
+      "sources": [
+        "https://podcasts.apple.com/us/podcast/poured-over/id1567969228"
+      ]
+    },
+    {
+      "id": "lucy-tan-tigers-mouth-2026",
+      "date": "2026-11-21",
+      "time": "",
+      "title": "Tiger's Mouth",
+      "author": "Lucy Tan × Miwa Messer",
+      "host": "Barnes & Noble · Poured Over",
+      "topic": "conversation",
+      "price": "free",
+      "cost": "Free",
+      "format": "English podcast",
+      "description": "两位青年从相互欣赏走向竞争；谈野心、阶级、特权与友谊。",
+      "match": "观察职业竞争与阶层差异如何改变亲密关系，人物如何借对方衡量自己的成功与失败。",
+      "replay": "公开回放；未公布到期日",
+      "url": "https://www.barnesandnoble.com/blog/poured-over-lucy-tan-on-tigers-mouth",
+      "book": "Tiger's Mouth",
+      "isbn": "9798217301089",
+      "recorded": true,
+      "status": "公开入口已核实；未实际播放",
+      "checked": "2026-12-02",
+      "cover": "https://covers.openlibrary.org/b/isbn/9798217301089-M.jpg?default=false",
+      "bookAuthor": "Lucy Tan",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780241877425"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/822105/tigers-mouth-by-lucy-tan/9798217301096/",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9798217301089"
+      ]
+    },
+    {
       "id": "diaz-ply-pbs-2026",
       "date": "2026-11-06",
       "time": "",
@@ -444,6 +509,40 @@
       "status": "公开回放入口已核实；未实际播放",
       "checked": "2026-12-01",
       "cover": "https://covers.openlibrary.org/b/isbn/9780593719541-M.jpg?default=false"
+    },
+    {
+      "id": "marlon-james-disappearers-2026",
+      "date": "2026-09-16",
+      "time": "10 PM",
+      "title": "The Disappearers",
+      "author": "Marlon James × Darnell L. Moore",
+      "host": "Library Foundation of Los Angeles · ALOUD",
+      "topic": "conversation",
+      "price": "free",
+      "cost": "Free",
+      "format": "Public video",
+      "description": "对谈围绕1980至1990年代牙买加的酷儿生活及一场暴力事件对不同人物的影响。",
+      "match": "观察群像叙事中不同人物如何因同一危机作出不同选择，并推动后续情节。",
+      "replay": "公开回放；未公布到期日",
+      "url": "https://lfla.org/media-archive/marlon-james-the-disappearers/",
+      "book": "The Disappearers",
+      "isbn": "9780593717202",
+      "recorded": true,
+      "status": "公开入口已核实；未实际播放",
+      "checked": "2026-12-02",
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593717202-M.jpg?default=false",
+      "bookAuthor": "Marlon James",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780241714409"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/742603/the-disappearers-by-marlon-james/",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593717202"
+      ],
+      "sources": [
+        "https://lfla.org/event/the-disappearers-marlon-james/"
+      ]
     },
     {
       "id": "cash-lost-lambs-2026",
