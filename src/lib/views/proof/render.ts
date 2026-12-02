@@ -6,7 +6,7 @@ import { esc } from '../../archive/ui.ts';
 import { paraNumber, type Para } from './paragraphs.ts';
 import { readStoredReport, placeItems, type PlacedItem, type ReportItem, type ReportResult } from './report.ts';
 import { checksOf, ENDED, reportsOf, type ProofRecord, type ProofReport, type Status, type Step } from './store.ts';
-import { KINDS, LEVELS, displayTitle, recheckSources, type Check } from './task.ts';
+import { KINDS, LEVELS, displayTitle, recheckProse, recheckSources, type Check } from './task.ts';
 import { MODELS, modelConfig } from './models.ts';
 import { sentenceDiff } from './diff.ts';
 import { replacement } from './edit.ts';
@@ -26,7 +26,7 @@ const badge = (status: Status) => `<span class="pst st-${status}">${STATUS[statu
 export function historyHtml(records: ProofRecord[], current: string, href: (id: string) => string) {
   if (!records.length) return '<p class="muted hist-empty">还没有校稿记录。</p>';
   return records.map((r) => `<a class="navlink hist" href="${esc(href(r.id))}" data-novel-view="proof" data-id="${esc(r.id)}"${r.id === current ? ' aria-current="page"' : ''}>` +
-    `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${r.skipProse ? ' · 不验语病' : ''}</small></span></a>`).join('');
+    `<span><b>${esc(displayTitle(r.title))}</b><small>${esc(when(r.createdAt))} · ${STATUS[r.status] ?? r.status}${r.skipProse ? ' · 不验语病' : ''}${recheckProse(r.title) ? ' · 复校含语病' : ''}</small></span></a>`).join('');
 }
 
 /** A stored report read again from its raw text (the raw text is what counts). */
@@ -50,7 +50,7 @@ export function statusHtml(record: ProofRecord) {
   const recheck = recheckSources(record.title).length > 0;
   const steps = [
     record.source === 'drive' && record.fetch ? stepHtml(`取稿：${record.driveName ?? ''}`, about('fetch'), record.fetch, '') : '',
-    ...checksOf(record).map((c) => stepHtml(recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c), recheck ? '仅机械文字错误，旧报告去重' : about(c), record.checks[c]!, ended ? c : '')),
+    ...checksOf(record).map((c) => stepHtml(recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c), recheck ? (recheckProse(record.title) ? '机械文字错误及语病，旧报告去重' : '仅机械文字错误，旧报告去重') : about(c), record.checks[c]!, ended ? c : '')),
   ];
   const all = ended ? '<button type="button" class="btn" data-resend="">全部重新发送</button>' : '';
   return `<section class="pstatus" aria-label="校稿进度" aria-live="polite"><div class="pstatus-head">${badge(record.status)}` +

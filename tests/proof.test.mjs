@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { findQuote, paraNumber, splitParagraphs } from '../src/lib/views/proof/paragraphs.ts';
 import { parseReport, placeItems } from '../src/lib/views/proof/report.ts';
 import { newId, queuedRecord, reportsOf } from '../src/lib/views/proof/store.ts';
-import { CHECKS, TASKS, manuscriptTask, openTask, recheckTitle, recheckSources, displayTitle } from '../src/lib/views/proof/task.ts';
+import { CHECKS, TASKS, manuscriptTask, openTask, recheckTitle, recheckSources, recheckProse, displayTitle } from '../src/lib/views/proof/task.ts';
 import { MODELS } from '../src/lib/views/proof/models.ts';
 
 const cli = fileURLToPath(new URL('../src/lib/views/proof/cli.ts', import.meta.url));
@@ -215,4 +215,33 @@ test('revision recheck routes through one open check and never invokes full MC',
   assert.equal(output.stdout, task);
   const record = queuedRecord({ id: '20261128-010152-aa92', title, createdAt: 1, source: 'paste', draft: input.draft, driveName: '', skipProse: false }, ['open']);
   assert.deepEqual(Object.keys(record.checks), ['open']);
+});
+
+test('revision recheck can also check 语病; the option rides in the title before the source marker', () => {
+  const ids = ['20261128-010151-aa91', '20261128-010152-aa92'];
+  const plain = recheckTitle('C25 · 修改稿复校', ids);
+  const prose = recheckTitle('C25 · 修改稿复校', ids, true);
+  assert.equal(prose, 'C25 · 修改稿复校 [校语病] [复校来源:20261128-010151-aa91,20261128-010152-aa92]');
+  assert.deepEqual(recheckSources(prose), ids);
+  assert.equal(displayTitle(prose), 'C25 · 修改稿复校');
+  assert.equal(recheckProse(prose), true);
+  assert.equal(recheckProse(plain), false);
+  assert.equal(recheckProse('C25 [校语病]'), false);
+  assert.equal(displayTitle('C25 [校语病]'), 'C25 [校语病]');
+  assert.equal(recheckTitle(prose, ids, false), plain);
+  const paras = splitParagraphs('甲。\n乙。');
+  const mechanical = openTask({ slug: 'maritime-story', title: plain, paras });
+  const withProse = openTask({ slug: 'maritime-story', title: prose, paras });
+  assert.match(mechanical, /^# 修改稿复校（仅机械校勘）/);
+  assert.doesNotMatch(mechanical, /语病/);
+  assert.match(withProse, /^# 修改稿复校（机械校勘＋语病）/);
+  assert.match(withProse, /本次另加语病检查：成分残缺或赘余、搭配不当/);
+  assert.match(withProse, /人物对白、口语化叙述、方言、有意的倒装/);
+  assert.match(withProse, /从未报告过的机械错误或语病/);
+  assert.match(withProse, /"title": "C25 · 修改稿复校"/);
+  assert.doesNotMatch(withProse, /\[校语病\]|contracts\/manuscript-check/);
+  const input = { slug: 'maritime-story', title: prose, draft: '甲。\n乙。', check: 'opus', skipProse: false };
+  const output = spawnSync(process.execPath, [cli, 'task'], { input: JSON.stringify(input), encoding: 'utf8' });
+  assert.equal(output.status, 0);
+  assert.equal(output.stdout, withProse);
 });
