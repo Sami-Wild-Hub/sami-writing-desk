@@ -6,6 +6,7 @@ import { esc } from '../../archive/ui.ts';
 import { ForeshadowCloud } from './cloud.ts';
 import { OPEN, addRow, filterRows, findRow, plantingChapters, rowKey, setCell, validateForeshadow, visibleColumns } from './model.js';
 import { STATUS_LABEL, cellClass, cellValue, columnClass, rowHtml, statusOptions, viewHtml } from './render.ts';
+import { QuoteLocator } from './locate.js';
 import { keptWorkspace } from '../outline/sync.ts';
 import './style.css';
 import type { ForeshadowData, ForeshadowRow } from './schema.ts';
@@ -30,6 +31,7 @@ class ForeshadowPanel {
   // Rows whose status was changed on this page stay in view until reload or a status-filter change, so other cells can still be filled.
   private kept = new Set<string>();
   private timers = new Map<Input, ReturnType<typeof setTimeout>>();
+  private quotes: QuoteLocator;
   constructor(private host: NovelViewHost, state: ConstructorParameters<typeof ForeshadowCloud>[1]) {
     this.viewKey = host.outlineDraftKey + ':foreshadow:view';
     try {
@@ -38,6 +40,7 @@ class ForeshadowPanel {
       if (typeof saved?.chapter === 'string') this.chapter = saved.chapter;
     } catch { /* unreadable choice: keep the default filters */ }
     this.cloud = new ForeshadowCloud(host, state, () => this.render());
+    this.quotes = new QuoteLocator(host, () => this.render());
     host.root.innerHTML = '<main class="fsh"><header><h2>伏笔表</h2><span class="fsh-status" role="status"></span><details class="fsh-keys"><summary class="btn small">快捷键</summary><ul></ul></details></header>' +
       '<div class="fsh-notice"></div><div class="fsh-tools"></div><p class="fsh-empty-state" role="status" hidden></p><div class="fsh-scroll" role="region" aria-label="伏笔表，可横向滚动"><table><thead></thead><tbody></tbody></table></div></main>';
     this.q('.fsh-keys ul').innerHTML = [['Enter', '下一行'], ['Shift+Enter', '上一行'], [`${ALT}Enter`, '换行'], ['Esc', '撤销本格'], [`${ALT}1 / 2 / 3 / 0`, '已收 / 部分回收 / 不需要 / 未收'], [`${ALT}S`, '选状态'], [`${MOD}Enter`, '加行']]
@@ -110,7 +113,7 @@ class ForeshadowPanel {
       let tr = keep.get(rowKey(row));
       if (tr) this.updateRow(tr, row);
       else {
-        const holder = document.createElement('tbody'); holder.innerHTML = rowHtml(data, row, this.host);
+        const holder = document.createElement('tbody'); holder.innerHTML = rowHtml(data, row, this.host, this.quotes.locate);
         tr = holder.firstElementChild as HTMLTableRowElement;
         tr.querySelectorAll<Input>('.fsh-input').forEach(input => { input.dataset.saved = input.value; input.dataset.src = row.author[input.dataset.col!]; });
         fresh.push(...tr.querySelectorAll('textarea'));
@@ -140,7 +143,7 @@ class ForeshadowPanel {
       const input = td.querySelector<Input>('.fsh-input')!, header = input.dataset.col!, value = row.author[header];
       td.className = cellClass(header, row);
       const view = td.querySelector<HTMLElement>('.fsh-view');
-      if (view) { const html = viewHtml(header, row, this.host); if (view.dataset.html !== html) { view.innerHTML = html; view.dataset.html = html; } }
+      if (view) { const html = viewHtml(header, row, this.host, this.quotes.locate); if (view.dataset.html !== html) { view.innerHTML = html; view.dataset.html = html; } }
       if (input.dataset.src === value) continue;
       input.dataset.src = value;
       // Someone else changed this cell: take their text unless this cell holds unsaved typing.

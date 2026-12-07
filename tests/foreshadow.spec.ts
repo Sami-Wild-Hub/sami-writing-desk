@@ -269,3 +269,15 @@ test.describe('private foreshadow screenshots and real reader destinations', () 
     expect(errors).toEqual([]);
   });
 });
+
+test('a quote whose 埋设章节 names only the chapter links to the paragraph its text is found in', async ({ page }) => {
+  const data = foreshadowFixture();
+  data.rows[1].author['埋设章节'] = '2'; data.rows[1].author['伏笔／线索内容'] = '第 2 章正文';
+  const { root, db } = await setup(page, data);
+  const quote = root.locator('tbody tr').nth(1).locator('a.fsh-quote');
+  await expect(quote).toHaveAttribute('data-doc-hash', '#p1');
+  await expect(quote).toHaveAttribute('title', '按引文自动定位：第2章第1段');
+  expect((await savedRows(db))[1].author['埋设章节']).toBe('2');
+  await quote.click();
+  await expect(page.locator('[data-view="reader"] #p1')).toHaveClass(/flash/);
+});

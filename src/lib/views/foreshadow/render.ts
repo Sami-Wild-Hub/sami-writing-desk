@@ -13,9 +13,12 @@ const LINKED = new Set(['伏笔／线索内容', '实际回收章节']);
 export const columnClass = (header: string) => `fsh-${ROLE[header] ?? 'long'}`;
 export const STATUS_LABEL: Record<string, string> = { '': '未收' };
 
-function readerLink(host: NovelViewHost, path: string, hash: string, label: string, kind: string, extra = '') {
+/** The paragraph (0 = unknown) a quote was copied from in a chapter, found in the chapter's text. */
+export type Locate = (chapter: number, quote: string) => number;
+
+function readerLink(host: NovelViewHost, path: string, hash: string, label: string, kind: string, extra = '', title = '') {
   const href = host.readerHref(path, hash);
-  return href ? `<a class="fsh-link${extra}" tabindex="-1" data-kind="${kind}" data-doc-path="${esc(path)}" data-doc-hash="${hash}" href="${esc(href)}">${esc(label)}</a>`
+  return href ? `<a class="fsh-link${extra}" tabindex="-1" data-kind="${kind}" data-doc-path="${esc(path)}" data-doc-hash="${hash}"${title ? ` title="${esc(title)}"` : ''} href="${esc(href)}">${esc(label)}</a>`
     : `${esc(label)}<span class="fsh-unavailable">（尚未同步）</span>`;
 }
 
@@ -24,11 +27,19 @@ export function plantingHtml(text: string, host: NovelViewHost) {
     ? readerLink(host, `source/C${p.chapter}.md`, p.paragraph ? `#p${p.paragraph}` : '', p.text, 'planting') : esc(p.text)).join('');
 }
 
-// The quote links to the first planting location in 埋设章节 (the paragraph it was copied from).
-export function quoteHtml(row: ForeshadowRow, host: NovelViewHost) {
-  const text = row.author['伏笔／线索内容'], at = plantingParts(row.author['埋设章节'] ?? '').find(p => p.chapter);
-  if (!text || !at) return esc(text);
-  return readerLink(host, `source/C${at.chapter}.md`, at.paragraph ? `#p${at.paragraph}` : '', text, 'planting', ' fsh-quote');
+// The quote links to the paragraph it was copied from: the first planting location in 埋设章节 that names a
+// paragraph, or else the paragraph where the quote is found in a planted chapter's text; else the first chapter.
+export function quoteHtml(row: ForeshadowRow, host: NovelViewHost, locate?: Locate) {
+  const text = row.author['伏笔／线索内容'], parts = plantingParts(row.author['埋设章节'] ?? '').filter(p => p.chapter);
+  if (!text || !parts.length) return esc(text);
+  let at = parts[0], found = 0;
+  for (const part of parts) {
+    const n = part.paragraph || locate?.(part.chapter!, text) || 0;
+    if (n) { at = part; found = part.paragraph ? 0 : n; break; }
+  }
+  const paragraph = at.paragraph || found;
+  return readerLink(host, `source/C${at.chapter}.md`, paragraph ? `#p${paragraph}` : '', text, 'planting', ' fsh-quote',
+    found ? `按引文自动定位：第${at.chapter}章第${found}段` : '');
 }
 
 // Each Cn written in 实际回收章节 links to that chapter; the rest of the author's text stays as written.
@@ -37,8 +48,8 @@ export function recoveryHtml(text: string, host: NovelViewHost) {
     ? readerLink(host, `source/${part}.md`, '', part, 'recovery') : esc(part)).join('');
 }
 
-export function viewHtml(header: string, row: ForeshadowRow, host: NovelViewHost) {
-  return header === '伏笔／线索内容' ? quoteHtml(row, host) : recoveryHtml(row.author[header], host);
+export function viewHtml(header: string, row: ForeshadowRow, host: NovelViewHost, locate?: Locate) {
+  return header === '伏笔／线索内容' ? quoteHtml(row, host, locate) : recoveryHtml(row.author[header], host);
 }
 
 export function statusOptions(value: string) {
@@ -53,10 +64,10 @@ export const cellValue = (header: string, text: string) => header === '埋设章
 const textarea = (header: string, text: string) =>
   `<textarea class="fsh-input" rows="1" data-col="${esc(header)}" aria-label="${esc(header)}" spellcheck="false">\n${esc(text)}</textarea>`;
 
-export function cellHtml(header: string, row: ForeshadowRow, host: NovelViewHost) {
+export function cellHtml(header: string, row: ForeshadowRow, host: NovelViewHost, locate?: Locate) {
   const text = row.author[header];
   if (header === '是否已收') return `<select class="fsh-input" data-col="是否已收" aria-label="是否已收">${statusOptions(text)}</select>`;
-  if (LINKED.has(header)) return `<div class="fsh-view" aria-hidden="true">${viewHtml(header, row, host)}</div>${textarea(header, text)}`;
+  if (LINKED.has(header)) return `<div class="fsh-view" aria-hidden="true">${viewHtml(header, row, host, locate)}</div>${textarea(header, text)}`;
   return textarea(header, cellValue(header, text));
 }
 
@@ -64,8 +75,8 @@ export function cellClass(header: string, row: ForeshadowRow) {
   return `${columnClass(header)}${LINKED.has(header) ? ' fsh-linked' : ''}${row.author[header] ? '' : ' fsh-empty'}`;
 }
 
-export function rowHtml(data: ForeshadowData, row: ForeshadowRow, host: NovelViewHost) {
+export function rowHtml(data: ForeshadowData, row: ForeshadowRow, host: NovelViewHost, locate?: Locate) {
   const cells = visibleColumns(data).map(({ header }) =>
-    `<td class="${cellClass(header, row)}" data-label="${esc(SHORT[header] ?? header)}">${cellHtml(header, row, host)}</td>`).join('');
+    `<td class="${cellClass(header, row)}" data-label="${esc(SHORT[header] ?? header)}">${cellHtml(header, row, host, locate)}</td>`).join('');
   return `<tr data-key="${esc(rowKey(row))}" data-state="${esc(row.author['是否已收'] ?? '')}">${cells}</tr>`;
 }

@@ -104,3 +104,41 @@ test('rows show in 伏笔ID order by number; a row without an ID stays after the
   assert.deepEqual(filterRows(data).map(r => r.author['伏笔ID']), ['9', '12']);
   assert.deepEqual(data.rows.map(r => r.author['伏笔ID']), ['12', '9']); // stored order untouched
 });
+
+test('a quote whose 埋设章节 names only the chapter links to the paragraph it is found in', async () => {
+  const { chapterParagraphs, locateQuote, QuoteLocator } = await import('../src/lib/views/foreshadow/locate.js');
+  const html = '<h4>第3章</h4><p><a id="p1"></a>[P1] 雨下了一夜。</p><p><a id="p2"></a>[P2] 她去<a class="ent" href="x">卡纳比街</a>买了一枚婚戒，&quot;不贵&quot;。</p>' +
+    '<p><a id="p3"></a>[P3] 当地的档案管理比较混乱，我想恐怕得让科尔亲自跑一趟</p><p><a id="p4"></a>[P4] 东南亚。母亲看到以后高兴得不得了，她脸上的笑容永远比珍珠明亮。</p>';
+  const paragraphs = chapterParagraphs(html);
+  assert.deepEqual(paragraphs.map(p => p.n), [1, 2, 3, 4]);
+  assert.equal(paragraphs[1].text, '她去卡纳比街买了一枚婚戒，"不贵"。', 'tags go and entities decode');
+  assert.equal(locateQuote(paragraphs, '她去卡纳比街买了一枚婚戒'), 2);
+  assert.equal(locateQuote(paragraphs, '她去 卡纳比街 买了一枚婚戒'), 2, 'spacing does not matter');
+  assert.equal(locateQuote(paragraphs, '我想恐怕得让科尔亲自跑一趟东南亚。'), 3, 'a quote over two paragraphs goes to where it starts');
+  assert.equal(locateQuote(paragraphs, '母亲看到以后高兴得不得了……笑容永远比珍珠明亮'), 4, 'a shortened quote still finds its paragraph');
+  assert.equal(locateQuote(paragraphs, '母亲看见以后高兴得不得了，她脸上的笑容永远比珍珠明亮。'), 4, 'a lightly edited quote still finds its paragraph');
+  assert.equal(locateQuote(paragraphs, '完全不在这一章的句子，和正文毫无关系'), 0);
+
+  const host = { readerHref: (path, hash = '') => `/b/?doc=${path}${hash}` };
+  const data = foreshadowFixture(), row = data.rows[0];
+  row.author['埋设章节'] = '3'; row.author['伏笔／线索内容'] = '她去卡纳比街买了一枚婚戒';
+  assert.ok(rowHtml(data, row, host).includes('source/C3.md"'), 'without chapter text the quote links to the chapter');
+  const locate = (chapter, quote) => chapter === 3 ? locateQuote(paragraphs, quote) : 0;
+  const linked = rowHtml(data, row, host, locate);
+  assert.ok(linked.includes('source/C3.md#p2"') && linked.includes('自动定位：第3章第2段'));
+  assert.equal(row.author['埋设章节'], '3', 'the author cell is not rewritten');
+  row.author['埋设章节'] = 'C3P4';
+  assert.ok(rowHtml(data, row, host, locate).includes('source/C3.md#p4"'), 'a paragraph the author named wins');
+  row.author['埋设章节'] = '9，3';
+  assert.ok(rowHtml(data, row, host, locate).includes('source/C3.md#p2"'), 'the first planted chapter holding the quote wins');
+
+  const reads = [];
+  let redraws = 0;
+  const locator = new QuoteLocator({ pathToKey: new Map([['source/C3.md', 'k3']]), read: async path => { reads.push(path); return html; } }, () => redraws++);
+  assert.equal(locator.locate(3, '她去卡纳比街买了一枚婚戒'), 0);
+  assert.equal(locator.locate(27, '她去卡纳比街买了一枚婚戒'), 0, 'an unsynced chapter is not read');
+  await new Promise(resolve => setTimeout(resolve));
+  assert.deepEqual(reads, ['source/C3.md']);
+  assert.equal(redraws, 1);
+  assert.equal(locator.locate(3, '她去卡纳比街买了一枚婚戒'), 2);
+});
