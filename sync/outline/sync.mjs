@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { appendFile, readFile } from 'node:fs/promises';
 import { GitRepo } from './git.mjs';
 import { createRtdb, lease, release } from './rtdb.mjs';
-import { reconcileBook } from './reconcile.mjs';
+import { reconcileBook, refreshViews } from './reconcile.mjs';
 import { preview } from './preview.mjs';
 
 const here = new URL('.', import.meta.url);
@@ -91,6 +91,8 @@ export async function once(config, options = {}) {
         await git.fetch();
         result = await reconcileBook({ git, rtdb, slug });
       }
+      const views = await refreshViews({ git, slug });
+      if (views) await logLine(config, `${slug}: GPT views updated ${views.slice(0, 7)}`);
       results.push({ slug, result });
     }
     await logResults(config, results);

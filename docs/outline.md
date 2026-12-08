@@ -20,6 +20,7 @@ Source entry points:
 - `model.js`, `validation.js`, `ordering.js`: shared browser/worker contracts and edits.
 - `controller.js`, `cloud-controller.js`, `sync.ts`, `draft.js`: interactions, local drafts, packed cloud files and CAS conflicts.
 - `presentation.js`, `templates.js`, `render-outline.js`, `render-story.js`, `drag.js`: approved sample presentation bound to the live model.
+- `sync/outline/gpt-views.mjs`: read-only Markdown views for the author's GPT, written by the sync to the data repo's `outline-gpt/<slug>/` (see [outline sync](../sync/outline/README.md#gpt-views)).
 - `sync/outline/migrate-combined.mjs`, `migrate-combined-cli.mjs`: one-time category conversion and guarded cutover. Browser and worker accept only the current category values and three time-order keys.
 
 The workbench remembers where it was left (tab, storyline, Beat, open library groups, status filters, 只看未排 and pane scroll) under `<draft key>:view` in localStorage, per account and book; storylines or Beats that no longer exist fall back to the defaults. `view-state.js` owns this.

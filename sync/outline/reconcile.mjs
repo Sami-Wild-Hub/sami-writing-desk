@@ -1,6 +1,7 @@
 // Reconcile the book's versioned documents through Git, RTDB CAS and sync trailers.
-// Reads: outline/<slug>, outlineSync/<slug> (Git/RTDB); Writes: outline/<slug>, outlineSync/<slug> (Git/RTDB)
+// Reads: outline/<slug>, outlineSync/<slug> (Git/RTDB); Writes: outline/<slug>, outline-gpt/<slug>, outlineSync/<slug> (Git/RTDB)
 import crypto from 'node:crypto';
+import { gptViews, parseDocuments } from './gpt-views.mjs';
 import { createOutlineModel } from '../../src/lib/views/outline/model.js';
 import { outlineConfig } from '../../src/lib/views/outline/config.js';
 import { documentNames, sameDocuments, packedDocuments, decodedDocuments, validateOptionalForeshadow } from './files.mjs';
@@ -207,7 +208,8 @@ async function enter({ git, rtdb, slug, head, live, current, now, stableMs, expe
     return { status: 'already-current' };
   }
   try {
-    const commit = await git.commitFiles(parent, slug, { 'plot-data.json': texts.plot, 'placements.json': texts.plan, 'foreshadow.json': texts.foreshadow }, `Sync outline ${slug}\n\nOutline-Sync: ${live.rev}\n`);
+    const files = { 'plot-data.json': texts.plot, 'placements.json': texts.plan, 'foreshadow.json': texts.foreshadow };
+    const commit = await git.commitFiles(parent, slug, files, `Sync outline ${slug}\n\nOutline-Sync: ${live.rev}\n`, { views: gptViews(slug, texts) });
     await git.push(commit);
     const pushed = withUsableConfig(await git.snapshot(commit, slug), head.config);
     await write(rtdb, slug, expected, { head: { ...head, synced: { rev: live.rev, tree: pushed.tree, commit }, repo: repoInfo(pushed), config: pushed.config ?? '' }, incoming: null });
@@ -219,4 +221,16 @@ async function enter({ git, rtdb, slug, head, live, current, now, stableMs, expe
 }
 
 const liveDecodedEnough = live => typeof live.plot === 'string' && typeof live.plan === 'string';
+
+// Bring the GPT views at data main up to its documents (e.g. after a direct JSON edit) with a views-only commit.
+// Invalid documents are reported by reconcileBook; a rejected push is redone on the next round's fetched tip.
+export async function refreshViews({ git, slug }) {
+  const tip = await git.tip();
+  const current = await git.snapshot(tip, slug);
+  try { parseDocuments(current); } catch { return null; }
+  const commit = await git.commitFiles(tip, slug, {}, `Update GPT views ${slug}\n`, { views: gptViews(slug, current) });
+  if (!commit) return null;
+  try { await git.push(commit); return commit; }
+  catch (error) { if (error.pushRejected) return null; throw error; }
+}
 

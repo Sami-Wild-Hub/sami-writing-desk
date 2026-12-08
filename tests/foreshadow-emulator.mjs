@@ -56,6 +56,7 @@ async function prepare(root, ports) {
 }
 
 async function scenario(h, db, git) {
+  const view = () => runGit(h.remote, ['show', `main:outline-gpt/${slug}/foreshadow.md`]);
   const panel = await h.open(), page = panel.page;
   await page.goto(`${h.baseURL}/book/?book=${slug}&view=foreshadow`);
   const root = page.locator('[data-view="foreshadow"]');
@@ -70,11 +71,15 @@ async function scenario(h, db, git) {
   assert.equal(h.mainFile('foreshadow.json').rows[0].author['备注'], 'Browser to Git');
   assert.equal(h.mainFile('foreshadow.json').rows[0].author['伏笔／线索内容'], '\nFirst\r\nSecond\n  ');
   assert.match(await runGit(h.remote, ['log', '-1', '--format=%B', 'main']), /Outline-Sync:/);
+  assert.match(await view(), /备注：Browser to Git/, 'the publish commit carries its GPT views');
   await runGit(h.writer, ['pull', '--ff-only', 'origin', 'main']);
   const file = join(h.writer, 'outline', slug, 'foreshadow.json'), repo = h.mainFile('foreshadow.json');
   repo.rows[0].author['备注'] = 'Git to browser'; await writeFile(file, JSON.stringify(repo, null, 2) + '\n');
   await runGit(h.writer, ['add', file]); await runGit(h.writer, ['commit', '-qm', 'Repository table edit']);
   await runGit(h.writer, ['push', 'origin', 'HEAD:main']); await once({}, { git, rtdb: db });
+  assert.match(await runGit(h.remote, ['log', '-1', '--format=%B', 'main']), /^Update GPT views/);
+  assert.match(await view(), /备注：Git to browser/, 'a direct JSON edit gets a views-only commit');
+  const settled = h.main(); await once({}, { git, rtdb: db }); assert.equal(h.main(), settled, 'current views add no commit');
   await eventually('repository edit reaches live browser', async () => (await root.locator('tbody tr').first().textContent()).includes('Git to browser'));
   // A real rules-checked replacement must keep all three previous documents.
   const state = await db.read(slug), replacement = foreshadowFixture(); replacement.rows[0].author['备注'] = 'Incoming';

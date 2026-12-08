@@ -63,6 +63,22 @@ Code-size exception: the existing `reconcileOnce` function in `reconcile.mjs`
 exceeds 80 lines because it retains the single ordered reconciliation decision
 flow; this change adds the third document through shared document operations.
 
+## GPT views
+
+The author's ChatGPT reads the data repository only whole files by path, so the sync
+writes Markdown views to `outline-gpt/<slug>/` (`gpt-views.mjs`): `INDEX.md`
+(storylines by lead participant with file paths, Beats in reveal order with notes,
+the foreshadow entry), `lines/<storyline id>.md` (Past / Current / Combined cards in
+time order with status, Beat position, details and sources) and `foreshadow.md`
+(every non-empty author cell, hidden columns included). They live outside
+`outline/<slug>` because the browser's "keep web version" choice pins that tree.
+
+Every publish commit carries current views. After each book's round, `once`
+(watcher and Action alike) checks data main's views against its documents and pushes
+a views-only `Update GPT views <slug>` commit when they differ, e.g. after a direct
+JSON edit; matching views produce no commit and invalid documents produce none.
+The directory is replaced as a whole, so removed storylines lose their files.
+
 ## Combined category cutover
 
 The watcher imports the same v7 validator as the browser. The RTDB envelope and

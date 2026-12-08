@@ -1,6 +1,8 @@
 // Real browser acceptance orchestration; core SDK/RTDB behavior is never stubbed.
 import assert from 'node:assert/strict';
-import { button, downloadButton, editUnit, eventually, files, git, harness, importWorkspace, notice, restore, sleep, workspace } from './outline-web-e2e-harness.mjs';
+import { button, downloadButton, editUnit, eventually, files, git, harness, importWorkspace, notice, restore, sleep, slug, workspace } from './outline-web-e2e-harness.mjs';
+
+const lineView = h => git(h.remote, 'show', `main:outline-gpt/${slug}/lines/G01.md`);
 import { inputScenarios } from './outline-web-e2e-input.mjs';
 
 async function webToRepo(h, a, b) {
@@ -9,6 +11,10 @@ async function webToRepo(h, a, b) {
   await h.synced();
   assert.ok(h.mainFile(files.plot).plot_units.some(row => row.content === `web-${h.width}-1`));
   assert.match(git(h.remote, 'show', '-s', '--format=%B', 'main'), /Outline-Sync:/);
+  assert.ok(git(h.remote, 'diff', '--name-only', 'main~1', 'main').includes(`outline-gpt/${slug}/lines/G01.md`), 'publish carries its views');
+  assert.ok(lineView(h).includes(`web-${h.width}-1`));
+  // Two watcher polls (5 s) with nothing new must not add a commit.
+  const settled = h.main(); await sleep(12_000); assert.equal(h.main(), settled);
 }
 async function repoToWeb(h, a, b) {
   await h.repoEdit('plot', `repo-${h.width}-2`, 'E002');
@@ -16,6 +22,9 @@ async function repoToWeb(h, a, b) {
     const outputs = await Promise.all([workspace(a), workspace(b)]);
     return outputs.every(value => value.plot_data.plot_units.some(row => row.content === `repo-${h.width}-2`));
   });
+  await eventually('direct JSON edit gets a views-only commit', async () => lineView(h).includes(`repo-${h.width}-2`));
+  assert.match(git(h.remote, 'show', '-s', '--format=%B', 'main'), /^Update GPT views/);
+  assert.equal(git(h.remote, 'diff', '--name-only', 'main~1', 'main').trim(), `outline-gpt/${slug}/lines/G01.md`);
 }
 async function repoConflicts(h, a) {
   for (const useRepo of [false, true]) {
@@ -23,6 +32,7 @@ async function repoConflicts(h, a) {
     await editUnit(a, 'E001', marker);
     await eventually('web conflict side saved', async () => (await h.live()).plot.plot_units.some(row => row.content === marker));
     await h.repoEdit('plot', `repo-conflict-${useRepo}-${h.width}`); await notice(a, '仓库有新版');
+    await eventually('views follow the repository side', async () => lineView(h).includes(`repo-conflict-${useRepo}-${h.width}`));
     const tip = h.main(); await button(a, useRepo ? '用仓库版' : '保留网页版'); await h.synced();
     const expected = useRepo ? `repo-conflict-true-${h.width}` : marker;
     await eventually('resolved content in editor', async () => (await workspace(a)).plot_data.plot_units.some(row => row.content === expected));

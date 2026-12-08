@@ -1,10 +1,11 @@
 // Read versioned outline documents and publish them through the existing Git tree path.
-// Reads: outline/<slug> (Git blobs); Writes: outline/<slug> (Git trees and sync commits)
+// Reads: outline/<slug> (Git blobs); Writes: outline/<slug>, outline-gpt/<slug> (Git trees and sync commits)
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { viewDir } from './gpt-views.mjs';
 
 const exec = promisify(execFile);
 const pathFor = (slug, name) => `outline/${slug}/${name}`;
@@ -82,10 +83,15 @@ export class GitRepo {
       return commit && match ? [{ commit, tree, rev: match[1] }] : [];
     });
   }
-  async commitFiles(parent, slug, files, message) {
+  // `views` (paths relative to viewDir) replaces that whole directory. Returns null when the tree would not change.
+  async commitFiles(parent, slug, files, message, { views } = {}) {
     const folder = await mkdtemp(join(tmpdir(), 'swd-outline-index-'));
     const index = join(folder, 'index');
     const env = { ...process.env, GIT_INDEX_FILE: index };
+    const add = async (path, text) => {
+      const blob = (await runGit(this.root, ['hash-object', '-w', '--stdin'], { input: text })).trim();
+      await runGit(this.root, ['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`], { env });
+    };
     try {
       await runGit(this.root, ['read-tree', parent], { env });
       for (const [name, text] of Object.entries(files)) {
@@ -93,16 +99,23 @@ export class GitRepo {
           await runGit(this.root, ['update-index', '--index-info'], { env, input: `0 ${'0'.repeat(40)}\t${pathFor(slug, name)}\n` });
           continue;
         }
-        const blob = (await runGit(this.root, ['hash-object', '-w', '--stdin'], { input: text })).trim();
-        await runGit(this.root, ['update-index', '--add', '--cacheinfo', `100644,${blob},${pathFor(slug, name)}`], { env });
+        await add(pathFor(slug, name), text);
+      }
+      if (views) {
+        await runGit(this.root, ['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', viewDir(slug)], { env });
+        for (const [name, text] of Object.entries(views)) await add(`${viewDir(slug)}/${name}`, text);
       }
       const tree = (await runGit(this.root, ['write-tree'], { env })).trim();
+      if (tree === (await runGit(this.root, ['rev-parse', `${parent}^{tree}`])).trim()) return null;
       return (await runGit(this.root, ['commit-tree', tree, '-p', parent], { env, input: message })).trim();
     } finally { await rm(folder, { recursive: true, force: true }); }
   }
   async push(commit) {
     try { await runGit(this.root, ['push', '--quiet', this.remote, `${commit}:refs/heads/${this.branch}`]); }
     catch (error) { error.pushRejected = true; throw error; }
+    // The watcher's bare clone has no fetch refspec, so push leaves tip() behind until the next fetch;
+    // a views commit followed by a publish in that window would build on a stale parent.
+    await runGit(this.root, ['update-ref', `refs/remotes/${this.remote}/${this.branch}`, commit]);
   }
   async books(commit) {
     const output = await runGit(this.root, ['ls-tree', '-d', '--name-only', `${commit}:outline`]);
