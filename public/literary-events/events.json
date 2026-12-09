@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -77,7 +77,7 @@
       "book": "The Glutton",
       "isbn": "9781668030639",
       "recorded": false,
-      "status": "官方详情页仍有 Book 入口；库存未独立核实",
+      "status": "活动日期已过；报名者预计次日收到录像；实际举行与录像发放未独立核实；12/09 详情页验证受阻",
       "checked": "2026-12-08",
       "cover": "https://covers.openlibrary.org/b/isbn/9781668030639-M.jpg?default=false",
       "bookAuthor": "A.K. Blakemore",
@@ -106,8 +106,8 @@
       "book": "Into the Woods",
       "isbn": "9781468309584",
       "recorded": false,
-      "status": "官方课程详情及总览仍有 Book 入口；库存未独立核实",
-      "checked": "2026-12-07",
+      "status": "官方课程详情仍有 Book 入口；库存未独立核实",
+      "checked": "2026-12-09",
       "cover": "https://covers.openlibrary.org/b/isbn/9781468309584-M.jpg?default=false",
       "bookAuthor": "John Yorke",
       "alternateIsbns": [],
@@ -262,8 +262,8 @@
       "book": "Bitter Medicine",
       "isbn": "9781616963842",
       "recorded": false,
-      "status": "有报名入口；库存未核实；早鸟截止 12/14；报名截止 2027-01-14 7:15 PM ET",
-      "checked": "2026-11-30",
+      "status": "官方报名页仍列活动；库存未独立核实；早鸟截止 2026-12-14；报名截止 2027-01-14 7:15 PM ET",
+      "checked": "2026-12-09",
       "cover": "https://covers.openlibrary.org/b/isbn/9781616963842-M.jpg?default=false",
       "bookAuthor": "Mia Tsai",
       "alternateIsbns": [],
@@ -2281,6 +2281,66 @@
       "isbn": "9781954118812",
       "bookSource": "https://www.spiegelandgrau.com/the-calamity-club/",
       "cover": "https://covers.openlibrary.org/b/isbn/9781954118812-M.jpg?default=false"
+    },
+    {
+      "id": "kennedy-stations-poured-2026",
+      "date": "2026-12-08",
+      "time": "",
+      "title": "Louise Kennedy on Stations",
+      "author": "Louise Kennedy × Jenna Seery",
+      "host": "Barnes & Noble · Poured Over",
+      "topic": "conversation",
+      "price": "free",
+      "cost": "Free",
+      "format": "English podcast",
+      "description": "1980年代爱尔兰的少年友谊延续至成年，涉及旧情、离乡与遗憾；访谈讨论名声、心碎与青春期反叛。",
+      "match": "跨年代的亲密关系、秘密与过去如何影响当下人物选择。",
+      "replay": "官方节目档案确认发布；单集官方页面访问受阻，未实播；下架日期未公布。",
+      "url": "https://pouredover.libsyn.com/2026/12",
+      "book": "Stations",
+      "isbn": "9780593714607",
+      "bookAuthor": "Louise Kennedy",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780593714621"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/735417/stations-by-louise-kennedy/",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9780593714607"
+      ],
+      "cover": "https://covers.openlibrary.org/b/isbn/9780593714607-M.jpg?default=false",
+      "recorded": true,
+      "status": "官方节目索引确认发布；单集入口访问受阻，未实播",
+      "checked": "2026-12-09"
+    },
+    {
+      "id": "wood-chekhov-lrb-2026",
+      "date": "2026-11-10",
+      "time": "",
+      "title": "How Chekhov became his characters",
+      "author": "James Wood",
+      "host": "London Review of Books · Close Readings",
+      "topic": "craft",
+      "price": "free",
+      "cost": "Free extract; full episode requires subscription",
+      "format": "Video extract / podcast",
+      "description": "借契诃夫的小说及笔记，讨论细节、人物感知及限制作者判断的现实主义手法。",
+      "match": "精确细节如何塑造人物，减少叙述者代替人物作判断；涉及三篇契诃夫短篇。",
+      "replay": "公开节选；完整节目2026-03-30发布，需订阅，价格未核实；下架日期未公布。",
+      "url": "https://www.youtube.com/watch?v=rRzEf1ZVto8",
+      "book": "How Fiction Works",
+      "isbn": "9781250183927",
+      "bookAuthor": "James Wood",
+      "bookRole": "related",
+      "alternateIsbns": [
+        "9780312428471"
+      ],
+      "bookSource": "https://us.macmillan.com/books/9781250183927/howfictionworks/",
+      "coverSources": [],
+      "cover": "https://covers.openlibrary.org/b/isbn/9781250183927-M.jpg?default=false",
+      "recorded": true,
+      "status": "官方公开视频节选已核实；完整节目需订阅；未实播",
+      "checked": "2026-12-09"
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
