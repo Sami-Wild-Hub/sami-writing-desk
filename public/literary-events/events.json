@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09",
+  "updated": "2026-12-10",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -2341,6 +2341,63 @@
       "recorded": true,
       "status": "官方公开视频节选已核实；完整节目需订阅；未实播",
       "checked": "2026-12-09"
+    },
+    {
+      "id": "silverberg-short-fiction-2027",
+      "date": "2027-01-13",
+      "time": "7–9 PM ET (Wednesdays through 3/17; 10 sessions)",
+      "title": "Writing Short Fiction: Where to Begin",
+      "author": "Amy Silverberg",
+      "host": "The Center for Fiction",
+      "topic": "craft",
+      "price": "paid",
+      "cost": "US$645；需求型半价奖学金",
+      "format": "Zoom",
+      "description": "十次短篇写作工作坊；细读不同叙事入口，并练习及讨论学员稿件。",
+      "match": "第3周 Egan《Safari》场景、第4周叙事声音、第5周研究素材、第8周 Rooney《Color and Light》对话；亦适用于长篇场景开头。",
+      "replay": "未公布",
+      "url": "https://centerforfiction.org/shop/writing-short-fiction-where-to-begin-with-amy-silverberg-9/",
+      "book": "First Time, Long Time",
+      "isbn": "9781538726471",
+      "recorded": false,
+      "status": "官方商品页显示 In stock（索引约两周前）；今日目录仍列出，实际库存未独立核实",
+      "checked": "2026-12-10",
+      "cover": "",
+      "bookAuthor": "Amy Silverberg",
+      "bookRole": "representative",
+      "alternateIsbns": [],
+      "bookSource": "https://www.hachettebookgroup.com/titles/amy-silverberg/first-time-long-time/9781538726471/?lens=grand-central-publishing",
+      "coverSources": []
+    },
+    {
+      "id": "lucy-tan-friends-fiction-2026",
+      "date": "2026-12-04",
+      "time": "12:00 AM ET（音频发布；12/02直播）",
+      "title": "Friends and Fiction with Lucy Tan",
+      "author": "Lucy Tan × Patti Callahan Henry × Kristy Woodson Harvey",
+      "host": "Friends & Fiction",
+      "topic": "conversation",
+      "price": "free",
+      "cost": "免费",
+      "format": "英语播客 · 37分钟",
+      "description": "两名年轻男性从科技行业实习伙伴走向竞争，围绕阶层、身份、野心、友谊与家庭展开。",
+      "match": "与 Poured Over 为不同访谈；比较男性竞争关系如何与家庭及阶级背景交织。",
+      "replay": "音频公开；下架日期未公布；录像可访问性未核实",
+      "url": "https://podcasts.apple.com/za/podcast/friends-and-fiction-with-lucy-tan/id1531367495?i=1000805616759",
+      "book": "Tiger's Mouth",
+      "isbn": "9798217301089",
+      "recorded": false,
+      "status": "官方音频入口已核实；未实播",
+      "checked": "2026-12-10",
+      "cover": "https://covers.openlibrary.org/b/isbn/9798217301089-M.jpg?default=false",
+      "bookAuthor": "Lucy Tan",
+      "bookRole": "featured",
+      "alternateIsbns": [],
+      "bookSource": "https://www.penguinrandomhouse.com/books/822105/tigers-mouth-by-lucy-tan/",
+      "coverSources": [
+        "https://images.randomhouse.com/cover/9798217301089"
+      ],
+      "officialSource": "https://friendsandfiction.com/meet-lucy-tan-tonight/"
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
