@@ -68,12 +68,15 @@ function readItem(raw: unknown): ReportItem {
   const evidence = Array.isArray(r.evidence) ? r.evidence : typeof r.evidence === 'string' ? [r.evidence] : [];
   need('evidence', Array.isArray(r.evidence) && r.evidence.every((e) => typeof e === 'string'), '应是字符串列表');
   need('suggestion', r.suggestion === undefined || typeof r.suggestion === 'string', '应是文字');
-  if (r.fix !== undefined) {
+  const kind = text(r.kind);
+  if (r.fix !== undefined && kind === '已排除') {
+    problems.push('已排除条目不应提供 fix');
+  } else if (r.fix !== undefined) {
     const problem = fixProblem(text(r.quote), r.fix);
     if (problem) problems.push(problem);
   }
   return {
-    para: text(r.para), quote: text(r.quote), kind: text(r.kind), ...(r.level === undefined ? {} : { level: text(r.level) }), issue: text(r.issue),
+    para: text(r.para), quote: text(r.quote), kind, ...(r.level === undefined ? {} : { level: text(r.level) }), issue: text(r.issue),
     evidence: evidence.map(text).filter(Boolean), suggestion: text(r.suggestion),
     ...(r.fix === undefined ? {} : { fix: typeof r.fix === 'string' ? r.fix : text(r.fix) }), problems,
   };

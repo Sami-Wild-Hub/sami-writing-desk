@@ -71,7 +71,7 @@ function fixHtml(item: Tagged, at: number) {
   if (item.fix === undefined) return '';
   const diff = sentenceDiff(item.quote, item.fix).map(c => c.kind === 'same' ? esc(c.text)
     : `<${c.kind === 'add' ? 'ins' : 'del'}>${esc(c.text)}</${c.kind === 'add' ? 'ins' : 'del'}>`).join('');
-  const invalid = item.problems.some(p => p.startsWith('fix '));
+  const invalid = item.kind === '已排除' || item.problems.some(p => p.startsWith('fix '));
   return `<div class="pfix"><p class="pfix-text"><b>建议</b>${diff}</p>` + (invalid ? '' :
     `<div class="pfix-tools"><button type="button" class="btn small" data-accept="${esc(item.key)}" data-at="${at}"${item.disabled ? ' disabled' : ''}>${item.accepted ? '撤销' : '接受'}</button>` +
     `${item.disabled ? `<span class="hint">${esc(item.disabled)}</span>` : ''}</div>`) + '</div>';
@@ -86,7 +86,7 @@ function navHtml(prev?: string, next?: string) {
 function itemHtml({ item, at, range }: PlacedItem<Tagged>, index: number, placed: PlacedItem<Tagged>[]) {
   const level = item.level && (LEVELS as readonly string[]).includes(item.level) ? item.level : '';
   const off = item.unlocated ? '未定位' : at < 0 ? '没有这一段' : range ? '' : '未对上原文';
-  return `<article class="pitem${level ? ` lv-${level}` : ''}${off ? ' off' : ''}" data-key="${esc(item.key)}" data-check="${item.check}"${at >= 0 ? ` data-at="${at}"` : ''} tabindex="0">` +
+  return `<article class="pitem${item.kind === '已排除' ? ' cleared' : ''}${level ? ` lv-${level}` : ''}${off ? ' off' : ''}" data-key="${esc(item.key)}" data-check="${item.check}"${at >= 0 ? ` data-at="${at}"` : ''} tabindex="0">` +
     `<blockquote>${esc(item.quote || '（没有引文）')}</blockquote>` +
     `<div class="tags"><span class="src" title="${item.recheck ? '修改稿复校' : checkLabel(item.check)}">${item.recheck ? '复校 · ' + checkLabel(item.check) : checkLabel(item.check)}</span>${level ? `<span class="lv">${esc(level)}</span>` : ''}` +
     `${item.kind ? `<span class="pill">${esc(item.kind)}</span>` : ''}${item.para ? `<span class="pill">${esc(item.para)}</span>` : ''}${off ? `<span class="pill warn">${off}</span>` : ''}</div>` +
@@ -98,14 +98,18 @@ function itemHtml({ item, at, range }: PlacedItem<Tagged>, index: number, placed
     navHtml(placed[index - 1]?.item.key, placed[index + 1]?.item.key) + '</article>';
 }
 
+type QuoteMark = { range: [number, number]; item: Tagged };
+
 /** Quotes sharing a range share a mark associated with every opinion on that sentence. */
-function markedText(text: string, marks: { range: [number, number]; key: string }[]) {
+function markedText(text: string, marks: QuoteMark[]) {
   let out = '';
   let pos = 0;
-  for (const { range: [start, end], key } of [...marks].sort((a, b) => a.range[0] - b.range[0])) {
+  for (const { range: [start, end], item } of [...marks].sort((a, b) => a.range[0] - b.range[0])) {
     if (start < pos) continue;
-    const keys = marks.filter(m => m.range[0] === start && m.range[1] === end).map(m => m.key);
-    out += `${esc(text.slice(pos, start))}<mark data-key="${esc(key)}" data-keys="${esc(JSON.stringify(keys))}">${esc(text.slice(start, end))}</mark>`;
+    const shared = marks.filter(m => m.range[0] === start && m.range[1] === end);
+    const keys = shared.map(m => m.item.key);
+    const muted = shared.every(m => m.item.kind === '已排除') ? ' class="cleared"' : '';
+    out += `${esc(text.slice(pos, start))}<mark${muted} data-key="${esc(item.key)}" data-keys="${esc(JSON.stringify(keys))}">${esc(text.slice(start, end))}</mark>`;
     pos = end;
   }
   return out + esc(text.slice(pos));
@@ -114,12 +118,12 @@ function markedText(text: string, marks: { range: [number, number]; key: string 
 /** The proof view for a draft and the placed items. */
 export function proofHtml(paras: Para[], placed: PlacedItem<Tagged>[]) {
   const byPara = new Map<number, string[]>();
-  const marks = new Map<number, { range: [number, number]; key: string }[]>();
+  const marks = new Map<number, QuoteMark[]>();
   // placed is in reading order (paragraph, then quote; orphans last), as both columns show it.
   const cards = placed.map(itemHtml);
   placed.forEach((p, i) => {
     byPara.set(p.at, [...byPara.get(p.at) ?? [], cards[i]]);
-    if (p.range) marks.set(p.at, [...marks.get(p.at) ?? [], { range: p.range, key: p.item.key }]);
+    if (p.range) marks.set(p.at, [...marks.get(p.at) ?? [], { range: p.range, item: p.item }]);
   });
   const rows = paras.map((para, at) => `<div class="prow${byPara.has(at) ? ' has' : ''}" id="pp-${para.n}" data-at="${at}">` +
     `<p class="ptext"><span class="pn" contenteditable="false">${para.label}</span><span class="pedit" contenteditable="plaintext-only" role="textbox" aria-label="${para.label} 正文" data-edit="${at}" spellcheck="false">${markedText(para.text, marks.get(at) ?? [])}</span></p>` +
@@ -130,9 +134,12 @@ export function proofHtml(paras: Para[], placed: PlacedItem<Tagged>[]) {
 
 export function countsHtml(placed: PlacedItem<Tagged>[]) {
   if (!placed.length) return '<p class="pcount">没有报告项。</p>';
-  const counts = LEVELS.map((level) => [level, placed.filter((p) => p.item.level === level).length] as const).filter(([, n]) => n);
+  const feedback = placed.filter(p => p.item.kind !== '已排除');
+  const cleared = placed.length - feedback.length;
+  const counts = LEVELS.map((level) => [level, feedback.filter((p) => p.item.level === level).length] as const).filter(([, n]) => n);
   const off = placed.filter((p) => !p.range).length;
-  return `<p class="pcount">${placed.length} 条反馈${counts.map(([level, n]) => ` · <span class="lv-${level}"><span class="lv">${level}</span> ${n}</span>`).join('')}` +
+  return `<p class="pcount">${feedback.length} 条反馈${cleared ? ` · 已排除 ${cleared}` : ''}` +
+    counts.map(([level, n]) => ` · <span class="lv-${level}"><span class="lv">${level}</span> ${n}</span>`).join('') +
     `${off ? ` · <span class="warn">${off} 条未对上原文</span>` : ''}</p>`;
 }
 

@@ -64,7 +64,8 @@ test('both tasks name the book, the rules and the reply format, then the numbere
     assert.match(task, /contracts\/manuscript-check\/semantic\.md/);
     assert.match(task, /受检范围仅为本份新稿/);
     assert.match(task, /完整原句，逐字照抄/);
-    for (const kind of ['文字', '连续性', '人物', '世界设定', '推演', '资料补充']) assert.ok(task.includes(kind), kind);
+    assert.ok(task.includes('kind：MC 的一个主 Tag，文字 / 连续性 / 人物 / 世界设定 / 推演 / 资料补充 / 已排除'));
+    assert.match(task, /已排除：issue .*起初的疑点.*方面.*排除依据.*evidence .*出处.*不给 suggestion 和 fix/);
     assert.doesNotMatch(task, /只查这几类|读法|不查语病|本次跳过/);
     assert.ok(task.includes('{"title": "C23 \\"初稿\\"", "items": ['), 'the title is JSON-quoted in the format line');
     assert.ok(task.endsWith('新稿：\n[P1] 甲。\n[P2] 乙。\n'));
@@ -133,7 +134,7 @@ test('a reply is read from a code fence with chatter around it', () => {
 });
 
 test('MC Tags are accepted without level; old kinds and invalid optional levels are flagged', () => {
-  for (const kind of ['文字', '连续性', '人物', '世界设定', '推演', '资料补充']) {
+  for (const kind of ['文字', '连续性', '人物', '世界设定', '推演', '资料补充', '已排除']) {
     const parsed = parseReport(JSON.stringify({ items: [{ ...item, kind }] }));
     assert.deepEqual(parsed.report.items[0].problems, []);
     assert.equal(parsed.report.items[0].level, undefined);
@@ -229,7 +230,7 @@ test('查所有 / 只查文字 ride in the title; there is no scope that skips �
   assert.equal(displayTitle('C23 初稿 [只查文字]'), 'C23 初稿');
   for (const check of ['open', 'manuscript']) {
     const text = task('C23 初稿 [只查文字]', check);
-    assert.equal(text, task('C23 初稿', check) + '\n本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充。\n');
+    assert.equal(text, task('C23 初稿', check) + '\n本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充、已排除。\n');
     assert.doesNotMatch(text, /\[只查文字\]|跳过 Tag `文字`/);
   }
   // Rechecks: 只查文字 by default (unmarked, like every earlier recheck), 查所有 marked.
@@ -257,7 +258,7 @@ test('查所有 / 只查文字 ride in the title; there is no scope that skips �
   assert.match(all, /proofdesk\/maritime-story\/20261128-010152-aa92\//);
   assert.match(all, /旧报告里的任何已讨论问题一律不再报告/);
   assert.match(all, /\{"title": "C25 · 修改稿复校", "dedupCompleted": true, "items"/);
-  assert.match(all, /kind：MC 的一个主 Tag，文字 \/ 连续性 \/ 人物 \/ 世界设定 \/ 推演 \/ 资料补充/);
+  assert.match(all, /kind：MC 的一个主 Tag，文字 \/ 连续性 \/ 人物 \/ 世界设定 \/ 推演 \/ 资料补充 \/ 已排除/);
   assert.match(all, /标题：C25 · 修改稿复校\n/);
   assert.doesNotMatch(all, /\[查所有\]|\[复校来源|本次只查 Tag/);
   const input = { slug: 'maritime-story', title: allTitle, draft: '甲。\n乙。', check: 'opus', skipProse: false };

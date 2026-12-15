@@ -19,8 +19,9 @@ test('Chinese diff marks only changed characters and preserves Unicode code poin
   assert.deepEqual(sentenceDiff('他又又来了😀。', '他又来了😀。').filter(c => c.kind === 'remove'), [{ kind: 'remove', text: '又' }]);
 });
 
-test('fix is optional for every Tag; invalid fixes remain visible with format problems', () => {
+test('six actionable Tags allow fixes; cleared items and malformed fixes are flagged', () => {
   for (const kind of ['文字', '人物', '连续性', '世界设定', '推演', '资料补充']) assert.deepEqual(read({ kind }).problems, []);
+  assert.match(read({ kind: '已排除' }).problems[0], /已排除.*fix/);
   assert.equal(read({ fix: undefined }).fix, undefined);
   for (const bad of [quote, '', '完全不同的一句话。', 42]) {
     assert.ok(read({ fix: bad }).problems.some(p => p.startsWith('fix ')));
@@ -42,7 +43,7 @@ test('accept/undo replace only the exact sentence; edited, absent or ambiguous t
 });
 
 test('cards show safe diffs and accept by field presence, and retain malformed fixes without accept', () => {
-  const record = (fields) => ({ checks: { open: { status: 'done' } }, reports: {
+  const record = (fields) => ({ draft: quote, checks: { open: { status: 'done' } }, reports: {
     'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1,
       report: JSON.stringify({ items: [{ ...item, ...fields }] }), parsed: JSON.stringify({ items: [{ ...item, ...fields }] }) },
   } });
@@ -52,6 +53,9 @@ test('cards show safe diffs and accept by field presence, and retain malformed f
   assert.doesNotMatch(render({ fix: undefined }), /pfix|data-accept=/);
   assert.match(render({ fix: quote }), /格式问题：fix 和 quote 相同/);
   assert.doesNotMatch(render({ fix: quote }), /data-accept=/);
+  const cleared = render({ kind: '已排除' });
+  assert.match(cleared, /格式问题：已排除.*fix/);
+  assert.doesNotMatch(cleared, /data-accept=/);
   assert.match(render({ fix: '<script>不同的句子</script>' }), /&lt;script&gt;/);
   assert.doesNotMatch(render({ fix: '<script>不同的句子</script>' }), /<script>/);
   assert.doesNotMatch(render({}), /data-filter="manuscript"/);

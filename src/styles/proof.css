@@ -98,6 +98,8 @@
 .pitem.lv-冲突 { border-left-color: var(--danger); }
 .pitem.lv-存疑 { border-left-color: var(--star); }
 .pitem.lv-提示 { border-left-color: var(--ink-3); }
+.pitem.cleared, .ptext mark.cleared { filter: grayscale(1); opacity: .75; }
+.ptext mark.cleared { background: var(--sunk); box-shadow: inset 0 -1px 0 var(--line-2); }
 .pitem blockquote { margin: 0 0 .4rem; padding: 0; color: var(--ink); font-size: var(--fs-ui); font-weight: 600; line-height: 1.6; }
 .pitem blockquote::before { content: '「'; }
 .pitem blockquote::after { content: '」'; }

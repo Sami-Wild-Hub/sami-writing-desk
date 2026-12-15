@@ -174,6 +174,30 @@ test('an existing paste record retains both checks beside the draft', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('cleared checks stay in reading order with muted marks and separate filtered counts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  const stub = await stubFirebase(page);
+  const id = await create(page);
+  const cleared = { para: 'P2', quote: 'Cy 已经在台阶上等她，说昨晚的船没有来。', kind: '已排除',
+    issue: '人物：Cy 怎么知道昨晚的船没来？回查前章，他当晚在码头值夜。', evidence: ['C22P8'] };
+  report(stub, id, 'open', 1, JSON.stringify({ items: [
+    JSON.parse(open).items[0], cleared, JSON.parse(manuscript).items[0],
+  ] }));
+  stub.server(`${book}/${id}/status`, 'done');
+  const panel = view(page);
+  await expect(items(page).locator('.tags .pill:last-child')).toHaveText(['P1', 'P2', 'P4']);
+  await expect(items(page).nth(1)).toHaveClass(/cleared/);
+  await expect(items(page).nth(1).locator('.ev')).toContainText('C22P8');
+  await expect(panel.locator('.prob')).toHaveCount(0);
+  await expect(panel.locator('mark.cleared')).toHaveText(cleared.quote);
+  await expect(panel.locator('.pcount')).toHaveText('2 条反馈 · 已排除 1');
+  if (env.NOVEL_SHOTS_DIR) await page.screenshot({ path: `${env.NOVEL_SHOTS_DIR}/proof-cleared.png` });
+  await panel.getByRole('button', { name: '已排除 1', exact: true }).click();
+  await expect(items(page).locator('.issue')).toHaveText([cleared.issue]);
+  await expect(panel.locator('mark')).toHaveText([cleared.quote]);
+  await expect(panel.locator('.pcount')).toHaveText('0 条反馈 · 已排除 1');
+});
+
 test('a failed check says why; resending it queues it again and keeps the old report', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const stub = await stubFirebase(page);

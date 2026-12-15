@@ -2,7 +2,7 @@
 import type { Para } from './paragraphs.ts';
 import { MODELS, type ModelId } from './models.ts';
 
-export const KINDS = ['文字', '连续性', '人物', '世界设定', '推演', '资料补充'] as const;
+export const KINDS = ['文字', '连续性', '人物', '世界设定', '推演', '资料补充', '已排除'] as const;
 export const LEVELS = ['冲突', '存疑', '提示'] as const;
 export const CHECKS = MODELS.map((model) => model.id) as ModelId[];
 export type Check = ModelId | 'manuscript';
@@ -19,7 +19,8 @@ ${dedup ? '- dedupCompleted：必须是布尔值，只有读全下述所有去�
 - issue：内容与关键依据
 - evidence：证据及出处，写相关原文位置、Event/K/AN、R-ID 或外部资料出处
 - suggestion：合同要求的最小修正或简短建议，可不写
-- fix：可选，把 quote 改好后的完整句子，只改需要改的字，其余逐字照抄。能直接写出确定改法时才给：字词、语法、标点这类文字问题基本都有，人物、连续性、世界设定里明确写错的名字、数字等也可以给；需要作者决定的（推演、资料补充、设定是否成立）不给，只写 suggestion。不按 Tag 限制，有确定改法就给。
+- fix：可选，把 quote 改好后的完整句子，只改需要改的字，其余逐字照抄。能直接写出确定改法时才给：字词、语法、标点这类文字问题基本都有，人物、连续性、世界设定里明确写错的名字、数字等也可以给；需要作者决定的（推演、资料补充、设定是否成立）不给，只写 suggestion。
+- 已排除：issue 写起初的疑点、所属方面和排除依据，evidence 照常列出出处，不给 suggestion 和 fix。
 - level：可选，冲突 / 存疑 / 提示；MC 不要求区分确定程度，可省略
 - summary：注明受检范围、正文版本、所用历史 KB 及尚未完成的核查
 items 按受检原文顺序排列；没有报告项就回 "items": []。`;
@@ -42,7 +43,7 @@ export const displayTitle = (title: string) => withoutSources(title).replace(MOD
 export const proofTitle = (title: string, scope: Scope) => `${displayTitle(title)}${scope === 'text' ? ' [只查文字]' : ''}`;
 export const recheckTitle = (title: string, sources: string[], scope: Scope = 'text') => `${displayTitle(title)}${scope === 'all' ? ' [查所有]' : ''} [复校来源:${sources.join(',')}]`;
 
-const textScope = '本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充。';
+const textScope = '本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充、已排除。';
 
 const tail = ({ title, paras, skipProse }: TaskInput) => `标题：${displayTitle(title)}
 
