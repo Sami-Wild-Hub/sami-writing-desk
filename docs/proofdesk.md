@@ -3,7 +3,7 @@
 书页的第三个视图（`?book=<slug>&view=proof`）。交一份新稿，可勾选多个模型分别做 Manuscript Check（MC），结果逐条显示在同一页的原文旁边，可直接改稿、接受建议并复制正文。
 
 - **GPT chat**：在 ChatGPT 项目（默认「Novel Archivist 维护」）里新开一个对话，读同一仓库的 `novels/<slug>/` 资料库。
-- **Opus 5.5 high / Terra 6.1 max**：由本机 CLI 读取 Novel Archivist 的只读 KB 副本。
+- **Opus 5.5 high / Terra 6.1 max / Astra 6.3 high / Neon high**：由本机 CLI 读取 Novel Archivist 的只读 KB 副本。
 
 所有模型都按 `leahthemule/novel-knowledge-base@main` 的 `contracts/shared/kb-use/manuscript-check.md` 入口和 `contracts/manuscript-check/semantic.md` 核心合同执行，不在任务里另写检查规则。网页用同一种 JSON 承载合同报告项，覆盖合同的 `report.md` 输出格式。
 
@@ -99,7 +99,7 @@ Step = { status, attempt?, chat?, job?, error?, at? }
 
 任务文字在 `src/lib/views/proof/task.ts`，下面是它对 `maritime-story`、标题「C23 初稿」、两段占位新稿生成的全文（`tests/proof.test.mjs` 会检查这里和代码一致；改了模板要同步改这里）。后台把它存成 data 仓库里的 `task-*.md`，ChatGPT 收到的消息只是一句「读这个文件，按它做，把 JSON 推到某路径」。
 
-### 模型任务（GPT chat、Opus 5.5 high、Terra 6.1 max 共用）
+### 模型任务（GPT chat、Opus 5.5 high、Terra 6.1 max、Astra 6.3 high、Neon high 共用）
 
 ```text
 请按 leahthemule/novel-knowledge-base（main 分支）的 contracts/shared/kb-use/manuscript-check.md 入口及 contracts/manuscript-check/semantic.md 核心合同执行 Manuscript Check（MC）。

@@ -1,10 +1,10 @@
-// Three model replies on the same sentence, with independent report histories.
+// Five model replies on the same sentence, with independent report histories.
 export const modelRecordId = '20261128-010101-mod1';
 export const modelQuote = '她又又走到了码头。';
 export const modelFix = '她又走到了码头。';
 export const modelPath = `/households/novel-stub-house/proofdesk/maritime-story/${modelRecordId}`;
 export function modelRecord() {
-  const models = ['open', 'opus', 'terra'];
+  const models = ['open', 'opus', 'terra', 'astra', 'neon'];
   const reports = Object.fromEntries(models.flatMap(check => [1, 2].map(attempt => {
     const id = `${check}-${attempt}`;
     const report = JSON.stringify({ title: '三模型', summary: check,

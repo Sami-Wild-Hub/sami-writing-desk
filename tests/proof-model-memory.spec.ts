@@ -38,9 +38,11 @@ test('recheck saves its own model selection without replacing normal mode memory
   stub.server(modelPath, modelRecord());
   await page.goto(`book/?book=maritime-story&view=proof&doc=${modelRecordId}`);
   await page.locator('[data-recheck]').click();
-  await expect(page.locator('[name=model]:checked')).toHaveCount(3);
+  await expect(page.locator('[name=model]:checked')).toHaveCount(5);
   await page.locator('[name=model][value=open]').uncheck();
   await page.locator('[name=model][value=opus]').uncheck();
+  await page.locator('[name=model][value=astra]').uncheck();
+  await page.locator('[name=model][value=neon]').uncheck();
   await page.reload();
   await expect(page.locator('[data-send]')).toHaveText('发送复校');
   await expect(page.locator('[name=model]:checked')).toHaveCount(1);

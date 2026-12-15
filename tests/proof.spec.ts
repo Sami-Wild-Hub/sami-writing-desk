@@ -63,19 +63,28 @@ test('new requests choose models, reject an empty selection, and remember each s
   await form.getByLabel('Opus 5.5 high').check();
   await form.getByLabel('GPT chat').check();
   await form.getByLabel('Terra 6.1 max').check();
+  await form.getByLabel('Astra 6.3 high').check();
+  await form.getByLabel('Neon high').check();
   await form.getByRole('button', { name: '发送校稿' }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('doc') ?? '').toMatch(/^[0-9]{8}-[0-9]{6}-[0-9a-z]{4}$/);
   const recordId = new URL(page.url()).searchParams.get('doc')!;
-  expect(stub.at(`${book}/${recordId}/checks`)).toEqual({ open: { status: 'queued' }, opus: { status: 'queued' }, terra: { status: 'queued' } });
+  expect(stub.at(`${book}/${recordId}/checks`)).toEqual({
+    open: { status: 'queued' }, opus: { status: 'queued' }, terra: { status: 'queued' },
+    astra: { status: 'queued' }, neon: { status: 'queued' },
+  });
   await page.goto('book/?book=maritime-story&view=proof');
   await form.getByLabel('只查文字').check();
   await expect(form.getByLabel('GPT chat')).toBeChecked();
   await expect(form.getByLabel('Opus 5.5 high')).not.toBeChecked();
   await expect(form.getByLabel('Terra 6.1 max')).not.toBeChecked();
+  await expect(form.getByLabel('Astra 6.3 high')).not.toBeChecked();
+  await expect(form.getByLabel('Neon high')).not.toBeChecked();
   await form.getByLabel('Terra 6.1 max').check();
   await form.getByLabel('只查文字').uncheck();
   await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
   await expect(form.getByLabel('Terra 6.1 max')).toBeChecked();
+  await expect(form.getByLabel('Astra 6.3 high')).toBeChecked();
+  await expect(form.getByLabel('Neon high')).toBeChecked();
 });
 
 test('revision recheck defaults to the current models used by its source record', async ({ page }) => {

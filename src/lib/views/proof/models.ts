@@ -3,6 +3,8 @@ export const MODELS = [
   { id: 'open', label: 'GPT chat', transport: 'gpt' },
   { id: 'opus', label: 'Opus 5.5 high', transport: 'cli', agent: 'claude-opus-high' },
   { id: 'terra', label: 'Terra 6.1 max', transport: 'cli', agent: 'terra-max' },
+  { id: 'astra', label: 'Astra 6.3 high', transport: 'cli', agent: 'astra-high' },
+  { id: 'neon', label: 'Neon high', transport: 'cli', agent: 'gemini-neon-high' },
 ] as const;
 
 export type ModelConfig = (typeof MODELS)[number];
