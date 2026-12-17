@@ -25,6 +25,10 @@
 .btn.file { position: relative; overflow: hidden; }
 .btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .perr { max-width: 60rem; margin: .6rem 0; padding: .6rem .8rem; border-radius: var(--r-2); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-ui); }
+.pwait { max-width: 60rem; margin: .6rem 0; padding: .6rem .8rem; border: 1px solid #e6c294; border-radius: var(--r-2); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-ui); }
+.pwait-banner { padding: .85rem 1rem; border-left: 4px solid var(--star); font-size: var(--fs-lg); font-weight: 600; line-height: 1.55; }
+.pwait-banner b { display: block; margin-bottom: .25rem; }
+.pwait-banner ul { margin: 0; padding-left: 1.25rem; font-weight: 500; }
 
 .psource { margin-bottom: 1rem; }
 .poption { display: flex; align-items: center; gap: 8px; min-height: 2.75rem; margin-bottom: .6rem; font-size: var(--fs-ui); cursor: pointer; }
@@ -47,7 +51,7 @@
 .pref a { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
 .pref a:hover { text-decoration: underline; }
 .pref code { padding: 0 .35rem; border-radius: var(--r-1); background: var(--sunk); font-size: var(--fs-sm); }
-.pstep .perr { flex-basis: 100%; margin: .2rem 0 0; }
+.pstep .perr, .pstep .pwait { flex-basis: 100%; margin: .2rem 0 0; }
 .pst { display: inline-flex; align-items: center; justify-content: center; min-width: 3.4rem; min-height: 1.6rem; padding: 0 .55rem;
   border-radius: 999px; background: var(--sunk); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 700; }
 .pst.st-sending, .pst.st-sent { background: var(--accent-soft); color: var(--accent-ink); }
