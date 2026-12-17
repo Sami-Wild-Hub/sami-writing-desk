@@ -52,7 +52,7 @@
 
 机械查找无法唯一确定位置时，watcher 把原稿和未定位的意见交给现有 Luna，只返回段号和整句引文。脚本从原始 quote/fix 提取实际改动，按相邻不变文字唯一映射到原稿整句，再校验；不采用 Luna 或缓存另写的 fix，不改动 issue、依据或其他意见。原句必须逐字存在且位置唯一，不能用片段或编造句通过校验；原改动映射不唯一或无法验证时仍标「未定位」。
 
-校准和取稿、CLI 模型、旧①共用本机并发位，沿用 sami / collab 的持久任务启动。等待并发位不计入运行超时；先持久化同一校准 job 并占用并发位，再按已有输出标记幂等启动，真正启动后才计时。重启时继续已保存的 job，不另起取稿或 CLI。
+校准和取稿、CLI 模型、旧①共用本机并发位，经 Dispatch（`collab: true`）入队并由 Dispatch 选号。等待并发位或排队等额度不计入运行超时；先持久化同一校准 job 并占用并发位，再按 Dispatch 队列与运行记录幂等入队，真正开跑后才计时。重启时继续已保存的 job，不另起取稿或 CLI。
 
 校准仍对不上、输出无效、失败或超时时，保留原引文和全部意见，标「未定位」；有 `fix` 的卡片仍保留「接受」按钮，但在未安全定位时禁用。所有模型使用同一套接受、撤销、本机保存和复制正文功能。原始回复保持原样，校准位置写入已有 `parsed` JSON 字符串；页面每次从原始回复重读意见，并对缓存的定位再次校验。手改后无法匹配时同样禁用替换。
 
@@ -67,10 +67,11 @@ households/<householdId>/proofdesk/<slug>/<id>
     fetch?: Step,                                   // 只有 Drive 来源
     checks: { "<model>": Step },
     reports?: { "<check>-<n>": { id, check, attempt, createdAt, report, parsed?, path } } }
-Step = { status, attempt?, chat?, job?, error?, at? }
+Step = { status, attempt?, chat?, job?, waiting?, error?, at? }
 ```
 
 - `id` 形如 `20261121-153012-1a2b`（UTC 时间 + 4 位随机），既是键也按时间排。
+- `waiting`（可选字符串）：仅由后台在 step 上写入。本机步骤（`fetch`、引文定位、①、CLI 校稿模型）已入 Dispatch 队列但尚未开跑时写入，开跑后（或步骤结束时）删除；没有等待时不含此字段。内容为一句中文大白话：没额度时点名模型和可用账号并附 Dispatch 原始原因（如「没有额度：Neon high 能用的账号（main）额度都用完了，额度恢复后自动开跑（Dispatch 原因：…）」），其他原因（免打扰时段、前置任务、队首预留、前序队列等）也按实际写明，不笼统写「排队中」。
 - 新请求一律存 `skipProse: false`，检查范围改由 title 标识表示（见「修改稿复校」）。旧记录的 `skipProse: true` 保留：页面显示「不验语病」，重发时任务照旧追加跳过 Tag `文字` 的那句。成员只可在新建记录时写此字段，之后不可更改。
 - 网页只向数据库写新请求（`checks` 是所选模型的 queued steps），和重新发送（只把记录里已有的检查改回 `queued`）。其余字段由后台用服务账号写；FamilyHub 规则允许小写字母、数字和连字符组成且不超过 20 字符的模型 key，并限制成员写入的 step 状态为 `queued`。网页改稿和模型选择只写 localStorage。
 - `report` 是收到的回复原文，`parsed` 是读出的结果和通过校验的整句定位（JSON 字符串；验收失败时没有）。`parsed` 标记这份报告已通过验收，页面以原文为准重新读意见，只从 `parsed` 取可再次校验的定位。
@@ -88,12 +89,12 @@ Step = { status, attempt?, chat?, job?, error?, at? }
 `samidore/Protocols` 的 `proofdesk/watch.py`（像 Runner 一样由计划任务启动，用法见那里的 `proofdesk/README.md`）。跟着数据库的实时推送，每 10 秒推进一次 `status` 为 `queued`/`sending`/`sent` 的记录：
 
 1. 先把记录标成 `sending`，这样同一请求不会被取两次。
-2. Drive 来源经 `delegate.py --agent <luna_agent>` 起 Luna，`fetch.job` 记录任务号。只读扫描本书相关文件夹和最近改动，按内容认章（独立文件、合订文档章节或 tab）；编辑确认 `ChatGPT Manuscript` 的现行稿优先，那里没有才用别处，不能确定时列出候选并失败。Luna 将正文原样写到本机，重新读取 Drive 核对段数、首尾和逐段文字；watcher 等任务成功结束后发布 `draft.md` 并回写 `draft`。plugin 不可用、找不到、没读全、核对失败或进程结束却没产出时，立即写明 `fetch.error`，不等 60 分钟。
-3. 只推进记录里已有的检查；GPT 可并行发送，CLI 模型一次只跑一个，各自记 `checks.<model>`；取稿和旧记录的①共用一个 Luna 并发位。模型配置由 `cli.ts models` 提供；CLI 派发使用 `delegate.py --agent <agent> --account sami --collab`，只读本机 KB 副本，成功退出且有本机报告才发布。
-4. 等报告出现在 data 仓库（默认最多 60 分钟），用和网页相同的规则读，把原文和读出的结果写进 `reports`。
+2. Drive 来源写 handoff 经 Dispatch（`dispatch: <luna_agent>`、`collab: true`）入队，`fetch.job` 记录任务号。只读扫描本书相关文件夹和最近改动，按内容认章（独立文件、合订文档章节或 tab）；编辑确认 `ChatGPT Manuscript` 的现行稿优先，那里没有才用别处，不能确定时列出候选并失败。Luna 将正文原样写到本机，重新读取 Drive 核对段数、首尾和逐段文字；watcher 等 Dispatch 运行成功结束后发布 `draft.md` 并回写 `draft`。plugin 不可用、找不到、没读全、核对失败或进程结束却没产出时，立即写明 `fetch.error`，不等 60 分钟。
+3. 只推进记录里已有的检查；GPT 可并行发送，本机步骤（取稿、引文定位、①、CLI 模型）一次只跑一个，各自记 `checks.<model>`。模型配置由 `cli.ts models` 提供；本机步骤统一写 handoff（`dispatch: <agent>`、`collab: true`、`cd: <kb_root>`）经 Dispatch 入队由 Dispatch 按额度选号，只读本机 KB 副本，成功退出且有本机报告才发布。
+4. 等报告出现在 data 仓库（默认最多 60 分钟；本机步骤从 Dispatch 实际开跑起算，排队等待不计入超时），用和网页相同的规则读，把原文和读出的结果写进 `reports`。
 5. 记录里已有的步骤都结束：都完成为 `done`；有一项失败为 `failed`，`error` 写明是哪一项、为什么。
 
-后台重启后从数据库的状态接着做，同一 CLI job 的本机输出标记阻止重复启动，保存的进程号用于判断无输出退出。取稿、CLI 模型和旧记录的①显示任务号，GPT 显示对话链接。仍在运行的任务保留默认 60 分钟超时。
+后台重启后从数据库的状态接着做，查 Dispatch 队列与运行记录防止重复入队，并通过 Dispatch 运行记录判断异常退出。取稿、CLI 模型和旧记录的①显示任务号，GPT 显示对话链接。仍在运行的任务保留默认 60 分钟超时。
 
 ## 任务全文
 
