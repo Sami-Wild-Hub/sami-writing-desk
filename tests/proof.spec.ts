@@ -332,6 +332,41 @@ test('a bad draft is not sent, and deleting asks first', async ({ page }) => {
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toBeNull();
 });
 
+test('a waiting step shows a prominent alert banner, step notice, and updates the header hint', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stub = await stubFirebase(page);
+  const id = '20261217-140000-wait';
+  const waitText = '没有额度：Neon high 能用的账号（main）额度都用完了，额度恢复后自动开跑';
+  stub.server(`${book}/${id}`, {
+    id, title: 'C23 初稿', source: 'paste', draft, createdAt: Date.now(), updatedAt: Date.now(), status: 'queued',
+    checks: { open: { status: 'sent', attempt: 1 }, neon: { status: 'queued' } },
+  });
+  await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
+  await expect(view(page).locator('.pstatus-head .hint')).toHaveText('后台处理中，结果回来会自动显示。');
+  await expect(view(page).locator('.pwait-banner')).toHaveCount(0);
+  await expect(view(page).locator('.pwait')).toHaveCount(0);
+
+  stub.server(`${book}/${id}/checks/neon/waiting`, waitText);
+  const banner = view(page).locator('.pwait-banner[role="alert"]');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('⏳ 在排队，还没开始：');
+  await expect(banner).toContainText(`Neon high：${waitText}`);
+  await expect(view(page).locator('.pstatus-head .hint')).toHaveText('在排队等额度或资源，见上面的说明。');
+  await expect(step(page, 'Neon high').locator('.pst')).toHaveText('排队');
+  await expect(step(page, 'Neon high').locator('.pwait')).toHaveText(waitText);
+  if (env.NOVEL_SHOTS_DIR) await page.screenshot({ path: `${env.NOVEL_SHOTS_DIR}/proof-waiting.png` });
+
+  stub.server(`${book}/${id}/error`, 'GPT chat：暂时超时');
+  await expect(banner).toBeVisible();
+  await expect(view(page).locator('.pstatus > .perr')).toHaveText('GPT chat：暂时超时');
+
+  stub.server(`${book}/${id}/checks/neon/waiting`, null);
+  stub.server(`${book}/${id}/error`, null);
+  await expect(view(page).locator('.pwait-banner')).toHaveCount(0);
+  await expect(view(page).locator('.pwait')).toHaveCount(0);
+  await expect(view(page).locator('.pstatus-head .hint')).toHaveText('后台处理中，结果回来会自动显示。');
+});
+
 test.describe('proof screens', () => {
   test.skip(!env.NOVEL_SHOTS_DIR, 'set NOVEL_SHOTS_DIR to take the design screenshots');
   for (const [width, height] of [[390, 844], [2560, 1440]] as const) {

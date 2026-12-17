@@ -18,6 +18,8 @@ export interface Step {
   job?: string;
   /** Why it failed. */
   error?: string;
+  /** Why it is waiting in the queue (e.g. quota exhausted). */
+  waiting?: string;
   /** When the status last changed (ms). */
   at?: number;
 }

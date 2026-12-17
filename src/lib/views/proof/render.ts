@@ -47,7 +47,9 @@ function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
   const again = resend && ENDED.includes(step.status) ? `<button type="button" class="btn small" data-resend="${resend}">重新发送</button>` : '';
   return `<li class="pstep" data-step="${esc(name)}">${badge(step.status)}<span class="pname"><b>${esc(name)}</b><small>${esc(about)}` +
     `${step.attempt && step.attempt > 1 ? ` · 第 ${step.attempt} 次` : ''}${step.at ? ` · ${esc(when(step.at))}` : ''}</small></span>` +
-    `<span class="pref">${link}${job}</span>${again}${step.error ? `<p class="perr">${esc(step.error)}</p>` : ''}</li>`;
+    `<span class="pref">${link}${job}</span>${again}` +
+    `${step.waiting ? `<p class="pwait">${esc(step.waiting)}</p>` : ''}` +
+    `${step.error ? `<p class="perr">${esc(step.error)}</p>` : ''}</li>`;
 }
 
 /** The record's progress: one line per step, with links, reasons and, once the record has
@@ -55,14 +57,32 @@ function stepHtml(name: string, about: string, step: Step, resend: Check | '') {
 export function statusHtml(record: ProofRecord) {
   const ended = ENDED.includes(record.status);
   const recheck = recheckSources(record.title).length > 0;
-  const steps = [
-    record.source === 'drive' && record.fetch ? stepHtml(`取稿：${record.driveName ?? ''}`, about('fetch'), record.fetch, '') : '',
-    ...checksOf(record).map((c) => stepHtml(recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c), recheck ? (scopeOf(record.title) === 'all' ? '查所有：完整 MC，旧报告去重' : '只查文字：机械错误、语病、错别字，旧报告去重') : about(c), record.checks[c]!, ended ? c : '')),
+  const items: { name: string; about: string; step: Step; resend: Check | '' }[] = [
+    ...(record.source === 'drive' && record.fetch
+      ? [{ name: `取稿：${record.driveName ?? ''}`, about: about('fetch'), step: record.fetch, resend: '' as const }]
+      : []),
+    ...checksOf(record).map((c) => ({
+      name: recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c),
+      about: recheck ? (scopeOf(record.title) === 'all' ? '查所有：完整 MC，旧报告去重' : '只查文字：机械错误、语病、错别字，旧报告去重') : about(c),
+      step: record.checks[c]!,
+      resend: ended ? c : '' as const,
+    })),
   ];
+  const waiting = items.filter((item) => item.step.waiting);
+  const waitBanner = waiting.length
+    ? `<div class="pwait pwait-banner" role="alert"><b>⏳ 在排队，还没开始：</b><ul>${waiting.map((item) => `<li>${esc(item.name)}：${esc(item.step.waiting!)}</li>`).join('')}</ul></div>`
+    : '';
+  const headHint = record.status === 'done'
+    ? '校验已完成。'
+    : record.status === 'failed'
+      ? '有一项没完成，见下面的原因。'
+      : waiting.length
+        ? '在排队等额度或资源，见上面的说明。'
+        : '后台处理中，结果回来会自动显示。';
   const all = ended ? '<button type="button" class="btn" data-resend="">全部重新发送</button>' : '';
   return `<section class="pstatus" aria-label="校稿进度" aria-live="polite"><div class="pstatus-head">${badge(record.status)}` +
-    `<span class="hint">${record.status === 'done' ? '校验已完成。' : record.status === 'failed' ? '有一项没完成，见下面的原因。' : '后台处理中，结果回来会自动显示。'}</span><span class="sp"></span>${all}</div>` +
-    `${record.error ? `<p class="perr" role="alert">${esc(record.error)}</p>` : ''}<ol>${steps.join('')}</ol></section>`;
+    `<span class="hint">${headHint}</span><span class="sp"></span>${all}</div>` +
+    `${waitBanner}${record.error ? `<p class="perr" role="alert">${esc(record.error)}</p>` : ''}<ol>${items.map((item) => stepHtml(item.name, item.about, item.step, item.resend)).join('')}</ol></section>`;
 }
 
 type Tagged = ReportItem & { check: Check; key: string; accepted: boolean; disabled: string; recheck?: boolean };
