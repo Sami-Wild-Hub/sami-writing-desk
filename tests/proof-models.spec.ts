@@ -15,15 +15,17 @@ for (const width of [1280, 390]) test(`${width}px: five models share a quote and
   await expect(mark).toHaveCount(1);
   await expect(mark).toHaveText(modelQuote);
   expect(JSON.parse((await mark.getAttribute('data-keys'))!)).toHaveLength(5);
-  const allModels = ['open', 'opus', 'terra', 'astra', 'neon'];
+  const allModels = ['opus', 'astra', 'neon', 'open', 'terra'];
   const labelPrefix: Record<string, string> = { open: 'GPT chat', opus: 'Opus', terra: 'Terra', astra: 'Astra', neon: 'Neon' };
   for (const check of allModels) {
-    await cards.filter({ hasText: `${check} 第2次` }).locator('.issue').click();
+    const card = cards.filter({ hasText: `${check} 第2次` });
+    await card.locator('.issue').click();
     await expect(mark).toHaveClass(/flash/);
     if (width < 860) {
       await expect(mark).toBeInViewport();
       await root.locator('[data-back-note]').click();
-      await expect(cards.filter({ hasText: `${check} 第2次` })).toBeFocused();
+      await expect(card).toBeFocused();
+      await expect(card).toBeInViewport();
     }
   }
   for (let i = 0; i < 4; i++) {
