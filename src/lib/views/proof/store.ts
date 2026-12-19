@@ -3,9 +3,22 @@
 // Writes: households/<id>/proofdesk/<slug>/<id> (RTDB, {id,title,createdAt,updatedAt,source,draft|driveName,status,checks})
 import { child, onValue, remove, set, update, type DatabaseReference } from 'firebase/database';
 import { CHECKS, type Check } from './task.ts';
+import type { ModelId } from './models.ts';
 
 export type Status = 'queued' | 'sending' | 'sent' | 'done' | 'failed';
 export const ENDED: readonly Status[] = ['done', 'failed'];
+
+export interface KbSyncStatus {
+  status?: 'syncing' | 'ok' | 'failed';
+  chapter?: number | null;
+  updatedAt?: number;
+  error?: string;
+}
+
+export interface KbSyncState {
+  kb: KbSyncStatus | null;
+  pending: boolean;
+}
 
 /** One step the watcher runs: the Drive fetch or a check. Only `status: queued` is the page's. */
 export interface Step {
@@ -62,8 +75,10 @@ export const reportsOf = (record: ProofRecord, check?: Check) => Object.values(r
   .filter((r) => !check || r.check === check)
   .sort((a, b) => a.createdAt - b.createdAt);
 
-export const checksOf = (record: ProofRecord): Check[] => [...CHECKS, ...Object.keys(record.checks).filter((check) => check === 'manuscript')]
-  .filter((check): check is Check => !!record.checks[check]);
+export const checksOf = (record: ProofRecord): Check[] => [
+  ...CHECKS,
+  ...Object.keys(record.checks).filter((check) => !CHECKS.includes(check as ModelId)),
+].filter((check): check is Check => !!record.checks[check]);
 
 /** Paste requests queue open only; Drive requests queue both checks. */
 export function queuedRecord(fields: Pick<ProofRecord, 'id' | 'title' | 'createdAt' | 'source' | 'draft' | 'driveName' | 'skipProse'>, checks: readonly Check[]): ProofRecord {
@@ -75,6 +90,8 @@ export function queuedRecord(fields: Pick<ProofRecord, 'id' | 'title' | 'created
 
 export function proofStore(householdRef: (path: string) => DatabaseReference, slug: string) {
   const book = householdRef(`proofdesk/${slug}`);
+  const kbRef = householdRef('proofdesk/_kb');
+  const kbSyncRef = householdRef('proofdesk/kb-sync');
   return {
     /** Calls `next` with every version of the book's records; returns the unsubscribe. */
     watch(next: (records: ProofRecord[]) => void, fail: (error: Error) => void) {
@@ -82,6 +99,28 @@ export function proofStore(householdRef: (path: string) => DatabaseReference, sl
         const value = snap.val() as Record<string, ProofRecord> | null;
         next(Object.values(value ?? {}).sort((a, b) => b.createdAt - a.createdAt));
       }, fail);
+    },
+    watchKb(next: (state: KbSyncState) => void, fail: (error: Error) => void) {
+      let kb: KbSyncStatus | null = null;
+      let pending = false;
+      const emit = () => next({ kb, pending });
+      const stopKb = onValue(kbRef, (snap) => {
+        kb = snap.val() as KbSyncStatus | null;
+        emit();
+      }, fail);
+      const stopReq = onValue(kbSyncRef, (snap) => {
+        const value = snap.val() as Record<string, ProofRecord> | null;
+        pending = Object.values(value ?? {}).some((r) => r && !ENDED.includes(r.status));
+        emit();
+      }, fail);
+      return () => { stopKb(); stopReq(); };
+    },
+    requestKbSync(now: number) {
+      const id = newId(now);
+      return set(child(kbSyncRef, id), {
+        id, title: '拉取 KB', createdAt: now, updatedAt: now, source: 'paste', draft: 'kb-sync',
+        status: 'queued', checks: { sync: { status: 'queued' } },
+      });
     },
     create: (record: ProofRecord) => set(child(book, record.id), record),
     /** Sends the given saved checks again; the watcher picks them up. */

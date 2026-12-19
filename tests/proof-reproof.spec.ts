@@ -20,9 +20,9 @@ test('failed report history stays rejected through single/all resend and a later
   const rejected = JSON.stringify({ dedupCompleted: false, items, summary: '缺少 report-opus-2.json' });
   const failure = { status: 'failed', attempt: 2, error: '缺少 report-opus-2.json' };
   stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'failed', createdAt: 2,
-    checks: { open: failure }, reports: {
-      'open-1': { ...report('open', old), parsed: old },
-      'open-2': { ...report('open', rejected), id: 'open-2', attempt: 2, createdAt: 2 },
+    checks: { opus: failure }, reports: {
+      'opus-1': { ...report('opus', old), parsed: old },
+      'opus-2': { ...report('opus', rejected), id: 'opus-2', attempt: 2, createdAt: 2 },
     } });
   await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
   const rejectedView = async () => {
@@ -30,30 +30,30 @@ test('failed report history stays rejected through single/all resend and a later
     await expect(page.locator('.result > .perr')).toContainText('第 2 次');
     await expect(page.locator('.pcount')).toHaveText('校验未完成。');
     await expect(page.locator('.pitem, [data-accept]')).toHaveCount(0);
-    await page.locator('.raw[data-report="open-2"] summary').click();
-    await expect(page.locator('.raw[data-report="open-2"] pre')).toHaveText(rejected);
+    await page.locator('.raw[data-report="opus-2"] summary').click();
+    await expect(page.locator('.raw[data-report="opus-2"] pre')).toHaveText(rejected);
   };
   await rejectedView();
   for (const name of ['重新发送', '全部重新发送']) {
     await page.getByRole('button', { name, exact: true }).click();
-    await expect.poll(() => stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
-    await page.locator('button[data-report="open-1"]').click();
+    await expect.poll(() => stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
+    await page.locator('button[data-report="opus-1"]').click();
     await expect(page.locator('.pv [data-accept]')).toBeEnabled();
-    await page.locator('button[data-report="open-2"]').click();
+    await page.locator('button[data-report="opus-2"]').click();
     await rejectedView();
     if (name === '重新发送') {
-      stub.server(`${book}/${id}/checks/open`, failure);
+      stub.server(`${book}/${id}/checks/opus`, failure);
       stub.server(`${book}/${id}/status`, 'failed');
     }
   }
-  stub.server(`${book}/${id}/reports/open-3`, { ...report('open'), id: 'open-3', attempt: 3, createdAt: 3, parsed: raw });
-  stub.server(`${book}/${id}/checks/open`, { status: 'done', attempt: 3 });
+  stub.server(`${book}/${id}/reports/opus-3`, { ...report('opus'), id: 'opus-3', attempt: 3, createdAt: 3, parsed: raw });
+  stub.server(`${book}/${id}/checks/opus`, { status: 'done', attempt: 3 });
   stub.server(`${book}/${id}/status`, 'done');
-  await page.locator('button[data-report="open-3"]').click();
+  await page.locator('button[data-report="opus-3"]').click();
   await expect(page.locator('.pcount')).toContainText('2 条反馈');
-  await page.locator('button[data-report="open-2"]').click();
+  await page.locator('button[data-report="opus-2"]').click();
   await rejectedView();
-  await page.locator('button[data-report="open-1"]').click();
+  await page.locator('button[data-report="opus-1"]').click();
   await page.locator('.pv [data-accept]').click();
   await expect(page.getByRole('textbox', { name: 'P2 正文', exact: true })).toHaveText('他拿着银钥匙。');
   expect(errors).toEqual([]);
@@ -64,8 +64,8 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const errors = watchErrors(page), stub = await stubFirebase(page);
     stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'done', createdAt: 2,
-      checks: { terra: { status: 'done' } }, reports: {
-        'terra-1': { ...report('terra', JSON.stringify({ items: [items[1]] })), parsed: JSON.stringify({ items: [items[1]] }) },
+      checks: { astra: { status: 'done' } }, reports: {
+        'astra-1': { ...report('astra', JSON.stringify({ items: [items[1]] })), parsed: JSON.stringify({ items: [items[1]] }) },
       } });
     await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
     await expect(page.locator('.pstatus')).toContainText('校验已完成');
@@ -76,12 +76,12 @@ for (const width of [1280, 390]) {
     await card.getByRole('button', { name: '撤销', exact: true }).click();
     expect(stub.at(`${book}/${rootId}`)).toBeNull();
     await page.getByRole('button', { name: '修改稿复校', exact: true }).click();
-    await expect(page.locator('[name=model][value=terra]')).toBeChecked();
+    await expect(page.locator('[name=model][value=astra]')).toBeChecked();
     await page.getByRole('button', { name: '发送复校', exact: true }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toMatch(/^\d{8}-\d{6}-[0-9a-z]{4}$/);
     const created = new URL(page.url()).searchParams.get('doc')!;
     await expect.poll(() => stub.at(`${book}/${created}/title`)).toBe(`修改稿复校 · 修改稿复校 [复校来源:${rootId},${id}]`);
-    expect(stub.at(`${book}/${created}/checks`)).toEqual({ terra: { status: 'queued' } });
+    expect(stub.at(`${book}/${created}/checks`)).toEqual({ astra: { status: 'queued' } });
     expect(stub.at(`${book}/${created}/draft`)).toBe(draft);
     expect(errors).toEqual([]);
   });
@@ -92,8 +92,8 @@ for (const width of [1280, 390]) {
     const errors = watchErrors(page), stub = await stubFirebase(page);
     const failed = JSON.stringify({ dedupCompleted: false, items, summary: '缺少 report-opus-2.json' });
     stub.server(`${book}/${id}`, { id, title, draft, source: 'paste', status: 'failed', createdAt: 2,
-      checks: { open: { status: 'failed', attempt: 1, error: '缺少 report-opus-2.json' } },
-      reports: { 'open-1': report('open', failed) } });
+      checks: { opus: { status: 'failed', attempt: 1, error: '缺少 report-opus-2.json' } },
+      reports: { 'opus-1': report('opus', failed) } });
     await page.goto(`book/?book=maritime-story&view=proof&doc=${id}`);
     await expect(page.locator('.pstatus')).toContainText('失败');
     await expect(page.locator('.pstatus')).not.toContainText('校验已完成');
@@ -101,13 +101,13 @@ for (const width of [1280, 390]) {
     await expect(page.locator('.pcount')).not.toContainText('没有报告项');
     await expect(page.locator('[data-accept]')).toHaveCount(0);
     await page.getByRole('button', { name: '重新发送', exact: true }).click();
-    await expect.poll(() => stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
+    await expect.poll(() => stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
     stub.server(`${book}/${id}/status`, 'failed');
-    stub.server(`${book}/${id}/checks/open/status`, 'failed');
+    stub.server(`${book}/${id}/checks/opus/status`, 'failed');
     await page.getByRole('button', { name: '全部重新发送', exact: true }).click();
     await expect.poll(() => stub.at(`${book}/${id}/status`)).toBe('queued');
     const corrected = { items: [{ ...items[0], para: 'P1', quote: '她把书书拿走。', fix: '她把书书放下。' }, items[1]] };
-    for (const check of ['open', 'opus', 'terra']) {
+    for (const check of ['opus', 'astra', 'neon']) {
       stub.server(`${book}/${id}/checks/${check}`, { status: 'done', attempt: 1 });
       stub.server(`${book}/${id}/reports/${check}-1`, { ...report(check), parsed: JSON.stringify(corrected) });
     }
@@ -115,7 +115,7 @@ for (const width of [1280, 390]) {
     const cards = page.locator(width < 860 ? '.plist .pitem' : '.pv .pitem');
     await expect(cards).toHaveCount(6);
     await expect(page.locator('#pp-2 mark')).toHaveText('他拿着铜钥匙。');
-    for (const check of ['open', 'opus', 'terra']) {
+    for (const check of ['opus', 'astra', 'neon']) {
       const card = cards.filter({ hasText: '重复字' }).filter({ has: page.locator(`[data-accept^='["${check}"']`) });
       await expect(card.locator('blockquote')).toHaveText('她把书书拿走。');
       await card.getByRole('button', { name: '接受', exact: true }).click();
@@ -128,7 +128,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: '复制正文', exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('他拿着银钥匙。');
     const badParsed = { items: [{ ...items[0], para: 'P99', quote: '编造句。', fix: '编造句！' }] };
-    stub.server(`${book}/${id}/reports/terra-1/parsed`, JSON.stringify(badParsed));
+    stub.server(`${book}/${id}/reports/neon-1/parsed`, JSON.stringify(badParsed));
     await expect(cards.locator('.warn').filter({ hasText: '未定位' })).toHaveCount(1);
     await expect(cards.filter({ hasText: '未定位' }).getByRole('button', { name: '接受', exact: true })).toBeDisabled();
     expect(stub.at(`${book}/${id}/draft`)).toBe(draft);

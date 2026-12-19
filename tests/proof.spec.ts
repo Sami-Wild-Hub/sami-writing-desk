@@ -55,34 +55,30 @@ test('new requests choose models, reject an empty selection, and remember each s
   const stub = await stubFirebase(page);
   await page.goto('book/?book=maritime-story&view=proof');
   const form = view(page);
-  await form.getByLabel('GPT chat').uncheck();
+  await expect(form.getByLabel('GPT chat')).toHaveCount(0);
+  await expect(form.getByLabel('Terra 6.1 max')).toHaveCount(0);
+  await form.getByLabel('Opus 5.5 high').uncheck();
   await form.getByLabel('标题').fill('多模型测试');
   await form.getByLabel('新稿').fill('甲。');
   await form.getByRole('button', { name: '发送校稿' }).click();
   await expect(form.locator('[data-err]')).toHaveText('至少勾选一个校稿模型。');
   await form.getByLabel('Opus 5.5 high').check();
-  await form.getByLabel('GPT chat').check();
-  await form.getByLabel('Terra 6.1 max').check();
   await form.getByLabel('Astra 6.3 high').check();
   await form.getByLabel('Neon high').check();
   await form.getByRole('button', { name: '发送校稿' }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('doc') ?? '').toMatch(/^[0-9]{8}-[0-9]{6}-[0-9a-z]{4}$/);
   const recordId = new URL(page.url()).searchParams.get('doc')!;
   expect(stub.at(`${book}/${recordId}/checks`)).toEqual({
-    open: { status: 'queued' }, opus: { status: 'queued' }, terra: { status: 'queued' },
-    astra: { status: 'queued' }, neon: { status: 'queued' },
+    opus: { status: 'queued' }, astra: { status: 'queued' }, neon: { status: 'queued' },
   });
   await page.goto('book/?book=maritime-story&view=proof');
   await form.getByLabel('只查文字').check();
-  await expect(form.getByLabel('GPT chat')).toBeChecked();
-  await expect(form.getByLabel('Opus 5.5 high')).not.toBeChecked();
-  await expect(form.getByLabel('Terra 6.1 max')).not.toBeChecked();
+  await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
   await expect(form.getByLabel('Astra 6.3 high')).not.toBeChecked();
   await expect(form.getByLabel('Neon high')).not.toBeChecked();
-  await form.getByLabel('Terra 6.1 max').check();
+  await form.getByLabel('Neon high').check();
   await form.getByLabel('只查文字').uncheck();
   await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
-  await expect(form.getByLabel('Terra 6.1 max')).toBeChecked();
   await expect(form.getByLabel('Astra 6.3 high')).toBeChecked();
   await expect(form.getByLabel('Neon high')).toBeChecked();
 });
@@ -98,9 +94,33 @@ test('revision recheck defaults to the current models used by its source record'
   await page.getByRole('button', { name: '修改稿复校' }).click();
   const form = view(page);
   await expect(form.getByRole('heading', { name: '修改稿复校' })).toBeVisible();
-  await expect(form.getByLabel('GPT chat')).toBeChecked();
   await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
-  await expect(form.getByLabel('Terra 6.1 max')).not.toBeChecked();
+  await expect(form.getByLabel('Astra 6.3 high')).not.toBeChecked();
+  await expect(form.getByLabel('Neon high')).not.toBeChecked();
+});
+
+test('KB sync bar shows latest chapter, sync result, error, and triggers manual pull', async ({ page }) => {
+  const stub = await stubFirebase(page);
+  const kbPath = '/households/novel-stub-house/proofdesk/_kb';
+  const reqPath = '/households/novel-stub-house/proofdesk/kb-sync';
+  stub.server(kbPath, { status: 'failed', chapter: 35, updatedAt: Date.UTC(2026, 11, 18, 12, 0), error: 'rclone timeout' });
+  await page.goto('book/?book=maritime-story&view=proof');
+  const box = view(page).locator('[data-kb-sync]');
+  await expect(box).toContainText('C35');
+  await expect(box).toContainText('失败');
+  await expect(box.locator('.perr')).toContainText('rclone timeout');
+  await box.getByRole('button', { name: '拉取最新', exact: true }).click();
+  await expect(box.getByRole('button', { name: '同步中…', exact: true })).toBeDisabled();
+  const requests = stub.at(reqPath) as Record<string, any>;
+  const reqIds = Object.keys(requests);
+  expect(reqIds).toHaveLength(1);
+  expect(requests[reqIds[0]]).toMatchObject({ status: 'queued', source: 'paste', checks: { sync: { status: 'queued' } } });
+  stub.server(kbPath, { status: 'ok', chapter: 37, updatedAt: Date.UTC(2026, 11, 19, 14, 30), error: null });
+  stub.server(reqPath, null);
+  await expect(box).toContainText('C37');
+  await expect(box).toContainText('成功');
+  await expect(box.locator('.perr')).toHaveCount(0);
+  await expect(box.getByRole('button', { name: '拉取最新', exact: true })).toBeEnabled();
 });
 
 /** What the watcher writes as it works: both checks sent, then both reports and done. */
@@ -152,7 +172,7 @@ test('an existing paste record retains both checks beside the draft', async ({ p
   await expect(view(page).locator('.pcount')).toContainText('3 条反馈');
   await expect(items(page).locator('blockquote')).toHaveText([JSON.parse(manuscript).items[0].quote, '昨天的船', JSON.parse(open).items[0].quote]);
   await expect(items(page).locator('.src')).toHaveText(['① 对照正文', '① 对照正文', 'GPT chat']);
-  await expect(view(page).locator('.psum')).toHaveText(['GPT chat 时间线上有一处存疑。', '① 对照正文 和已写正文有一处冲突。']);
+  await expect(view(page).locator('.psum')).toHaveText(['① 对照正文 和已写正文有一处冲突。', 'GPT chat 时间线上有一处存疑。']);
   await expect(view(page).locator('#pp-1 mark')).toHaveText(JSON.parse(manuscript).items[0].quote);
   await expect(items(page).first().locator('.lv')).toHaveCount(0);
   await expect(view(page).locator('.prob')).toHaveCount(0);
@@ -213,33 +233,37 @@ test('a failed check says why; resending it queues it again and keeps the old re
   const id = await legacy(page, stub, true);
   expect(stub.at(`${book}/${id}/skipProse`)).toBe(true);
   await expect(view(page).locator('.phead .meta')).toContainText('不验语病');
-  sent(stub, id);
+  stub.server(`${book}/${id}/status`, 'sent');
+  stub.server(`${book}/${id}/checks`, {
+    manuscript: { status: 'sent', attempt: 1, job: `proofdesk-${id}-manuscript-1`, at: Date.now() },
+    opus: { status: 'sent', attempt: 1, job: `proofdesk-${id}-opus-1`, at: Date.now() },
+  });
   report(stub, id, 'manuscript', 1, manuscript);
-  stub.server(`${book}/${id}/checks/open`, { status: 'failed', attempt: 1, chat: 'https://chatgpt.com/c/abc', error: '60 分钟内没收到报告', at: Date.now() });
-  stub.server(`${book}/${id}/error`, 'GPT chat：60 分钟内没收到报告');
+  stub.server(`${book}/${id}/checks/opus`, { status: 'failed', attempt: 1, job: `proofdesk-${id}-opus-1`, error: '60 分钟内没收到报告', at: Date.now() });
+  stub.server(`${book}/${id}/error`, 'Opus 5.5 high：60 分钟内没收到报告');
   stub.server(`${book}/${id}/status`, 'failed');
   await expect(view(page).locator('.pstatus-head .pst')).toHaveText('失败');
-  await expect(view(page).locator('.pstatus > .perr')).toHaveText('GPT chat：60 分钟内没收到报告');
-  await expect(step(page, 'GPT chat').locator('.perr')).toHaveText('60 分钟内没收到报告');
+  await expect(view(page).locator('.pstatus > .perr')).toHaveText('Opus 5.5 high：60 分钟内没收到报告');
+  await expect(step(page, 'Opus 5.5 high').locator('.perr')).toHaveText('60 分钟内没收到报告');
   await expect(items(page)).toHaveCount(2);
 
-  await step(page, 'GPT chat').getByRole('button', { name: '重新发送' }).click();
+  await step(page, 'Opus 5.5 high').getByRole('button', { name: '重新发送' }).click();
   await expect(page.locator('.toast')).toContainText('已重新排队');
   await expect.poll(() => stub.at(`${book}/${id}/status`)).toBe('queued');
-  expect(stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
+  expect(stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
   expect(stub.at(`${book}/${id}/checks/manuscript/status`)).toBe('done');
-  expect(stub.at(`${book}/${id}/checks/open/attempt`)).toBe(1);
+  expect(stub.at(`${book}/${id}/checks/opus/attempt`)).toBe(1);
   expect(stub.at(`${book}/${id}/skipProse`)).toBe(true);
-  await expect(step(page, 'GPT chat').locator('.pst')).toHaveText('排队');
+  await expect(step(page, 'Opus 5.5 high').locator('.pst')).toHaveText('排队');
 
   // The second send's report arrives next to the first check's; a bad reply is shown as is.
-  stub.server(`${book}/${id}/checks/open`, { status: 'done', attempt: 2, chat: 'https://chatgpt.com/c/def', at: Date.now() });
-  report(stub, id, 'open', 2, '抱歉，我暂时无法访问这个仓库。');
+  stub.server(`${book}/${id}/checks/opus`, { status: 'done', attempt: 2, job: `proofdesk-${id}-opus-2`, at: Date.now() });
+  report(stub, id, 'opus' as 'open', 2, '抱歉，我暂时无法访问这个仓库。');
   stub.server(`${book}/${id}/error`, null);
   stub.server(`${book}/${id}/status`, 'done');
-  await expect(view(page).locator('.perr')).toContainText('GPT chat 第 2 次的回复读不出来');
+  await expect(view(page).locator('.perr')).toContainText('Opus 5.5 high 第 2 次的回复读不出来');
   await expect(view(page).locator('.raw pre')).toHaveText('抱歉，我暂时无法访问这个仓库。');
-  report(stub, id, 'open', 3, open);
+  report(stub, id, 'opus' as 'open', 3, open);
   await expect(view(page).locator('.rtabs button')).toHaveCount(2);
   await expect(items(page)).toHaveCount(3);
   await expect(view(page).locator('.raw')).toHaveCount(0);
@@ -248,7 +272,7 @@ test('a failed check says why; resending it queues it again and keeps the old re
 
   await view(page).getByRole('button', { name: '全部重新发送' }).click();
   await expect.poll(() => stub.at(`${book}/${id}/checks/manuscript/status`)).toBe('queued');
-  expect(stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
+  expect(stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
   expect(Object.keys(stub.at(`${book}/${id}/reports`) as object)).toHaveLength(3);
   expect(stub.at(`${book}/${id}/skipProse`)).toBe(true);
   await page.reload();

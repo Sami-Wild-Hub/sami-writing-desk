@@ -8,8 +8,8 @@ import { flash, jumpTo, scrollToY } from '../../archive/motion.ts';
 import type { NovelRoute } from '../../novelArchiveRoute.ts';
 import type { CreateNovelView, NovelViewHost, ShowContext } from '../types.ts';
 import { splitParagraphs } from './paragraphs.ts';
-import { historyHtml, resultHtml, scopeNote, statusHtml, when, type Filter, type KindFilter } from './render.ts';
-import { checksOf, ENDED, newId, proofStore, queuedRecord, reportsOf, type ProofRecord } from './store.ts';
+import { historyHtml, kbSyncHtml, resultHtml, scopeNote, statusHtml, when, type Filter, type KindFilter } from './render.ts';
+import { checksOf, ENDED, newId, proofStore, queuedRecord, reportsOf, type KbSyncState, type ProofRecord } from './store.ts';
 import { isModelId, MODELS, type ModelId } from './models.ts';
 import { chapterName, nextTitle } from './compose.ts';
 import { proofDraft, fields, signature, type DraftFields } from './draft.ts';
@@ -42,6 +42,9 @@ class ProofPanel {
   private loadError: Error | null = null;
   private ready: Promise<void>;
   private stop: () => void = () => {};
+  private stopKb: () => void = () => {};
+  private kbState: KbSyncState = { kb: null, pending: false };
+  private kbRequesting = false;
   private open: ProofRecord | null = null;
   private shown = '';
   private visible = false;
@@ -82,6 +85,10 @@ class ProofPanel {
         resolve();
       });
     });
+    this.stopKb = this.store.watchKb((state) => {
+      this.kbState = state;
+      this.renderKb();
+    }, () => {});
   }
 
   async show(route: NovelRoute, ctx: ShowContext) {
@@ -135,6 +142,7 @@ class ProofPanel {
     delete this.main.dataset.record;
     const modelOptions = `<fieldset class="pmodels"><legend>校稿模型</legend>${MODELS.map((model) => `<label class="poption"><input type="checkbox" name="model" value="${model.id}"${this.st.models.includes(model.id) ? ' checked' : ''}>${esc(model.label)}</label>`).join('')}</fieldset>`;
     this.main.innerHTML = this.head(recheck ? '修改稿复校' : '新校稿', '', recheck ? '<button type="button" class="btn" data-cancel-recheck>取消复校</button>' : '') +
+      `<section class="pkb" aria-label="KB 同步状态" aria-live="polite" data-kb-sync>${kbSyncHtml(this.kbState, this.kbRequesting)}</section>` +
       (recheck ? `<p class="hint">已载入当前修改后的正文，可在此粘贴最新版本。只报新出现的问题；原报告只用于去重，不再重复旧反馈。</p>` :
         `<div class="seg psource" role="group" aria-label="稿子从哪来">${seg('paste', '贴入或上传')}${seg('drive', '从 Drive 取')}</div>`) +
       (drive ? '<label class="field"><span>章节</span><input type="text" name="driveName" maxlength="200" placeholder="如：第22章" autocomplete="off"></label>' : '') +
@@ -291,7 +299,7 @@ class ProofPanel {
     // A recheck of a recheck keeps its scope; a first recheck starts at 只查文字.
     this.st.textOnly = recheckSources(record.title).length ? scopeOf(record.title) === 'text' : true;
     const used = checksOf(record).filter(isModelId);
-    this.st.models = used.length ? used : ['open'];
+    this.st.models = used.length ? used : [MODELS[0].id];
     this.st.source = 'paste'; this.st.driveName = '';
     this.st.draft = this.editor.state.paragraphs.join('\n');
     this.st.title = displayTitle(record.title).replace(/ · 修改稿复校$/, '') + ' · 修改稿复校';
@@ -302,7 +310,8 @@ class ProofPanel {
 
   private async resend(check: string) {
     const record = this.open!;
-    const checks = checksOf(record).filter(c => !check || c === check);
+    const checks = checksOf(record).filter(c => (!check || c === check) && (isModelId(c) || c === 'manuscript'));
+    if (!checks.length) return;
     try {
       await this.store.resend(record.id, Date.now(), checks);
     } catch (error) {
@@ -311,13 +320,34 @@ class ProofPanel {
     this.host.toast('已重新排队，之前的报告都留着');
   }
 
+  private renderKb() {
+    const box = this.main.querySelector<HTMLElement>('[data-kb-sync]');
+    if (box) box.innerHTML = kbSyncHtml(this.kbState, this.kbRequesting);
+  }
+
+  private async pullKb() {
+    if (this.kbRequesting || this.kbState.pending || this.kbState.kb?.status === 'syncing') return;
+    this.kbRequesting = true;
+    this.renderKb();
+    try {
+      await this.store.requestKbSync(Date.now());
+    } catch (error) {
+      this.host.toast(`拉取请求没发出去：${failed(error)}`);
+    } finally {
+      this.kbRequesting = false;
+      this.renderKb();
+    }
+  }
+
   private selectionKey(textOnly: boolean) { return `${this.host.outlineDraftKey}:proof-models:${textOnly ? 'text' : 'all'}`; }
 
   private rememberedModels(textOnly: boolean): ModelId[] {
     try {
       const value = JSON.parse(localStorage.getItem(this.selectionKey(textOnly)) ?? 'null');
-      return Array.isArray(value) ? value.filter(isModelId) : ['open'];
-    } catch { return ['open']; }
+      if (!Array.isArray(value)) return [MODELS[0].id];
+      const active = value.filter(isModelId);
+      return active.length || !value.length ? active : [MODELS[0].id];
+    } catch { return [MODELS[0].id]; }
   }
 
   private rememberModels(textOnly: boolean, models: readonly ModelId[]) {
@@ -383,6 +413,7 @@ class ProofPanel {
       delete this.st.recheckOf; this.st.textOnly = false; this.st.models = this.rememberedModels(false); this.persistDraft(); return this.renderCompose();
     }
     if (button?.matches('[data-send]')) return void this.send(button);
+    if (button?.matches('[data-kb-pull]')) return void this.pullKb();
     if (button?.matches('[data-resend]')) return void this.resend(button.dataset.resend!);
     if (button?.matches('[data-delete]')) return void this.remove();
     if (button?.dataset.filter && this.open) {
@@ -413,7 +444,7 @@ class ProofPanel {
     this.st.y = window.scrollY;
     this.visible = false;
   }
-  dispose() { this.disposed = true; this.stop(); this.editor?.dispose(); }
+  dispose() { this.disposed = true; this.stop(); this.stopKb(); this.editor?.dispose(); }
   label() { return this.open ? displayTitle(this.open.title) : '校稿台'; }
 }
 

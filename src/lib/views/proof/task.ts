@@ -5,7 +5,7 @@ import { MODELS, type ModelId } from './models.ts';
 export const KINDS = ['文字', '连续性', '人物', '世界设定', '推演', '资料补充', '已排除'] as const;
 export const LEVELS = ['冲突', '存疑', '提示'] as const;
 export const CHECKS = MODELS.map((model) => model.id) as ModelId[];
-export type Check = ModelId | 'manuscript';
+export type Check = ModelId | 'manuscript' | (string & {});
 
 interface TaskInput { slug: string; title: string; paras: Para[]; skipProse?: boolean; localSourceRoot?: string }
 
@@ -134,7 +134,7 @@ ${format(displayTitle(input.title))}
 ${tail(input)}`;
 }
 
-export const TASKS: Record<Check, (input: TaskInput) => string> = {
+export const TASKS: Record<string, (input: TaskInput) => string> = {
   manuscript: manuscriptTask,
-  ...Object.fromEntries(CHECKS.map((check) => [check, openTask])) as Record<ModelId, (input: TaskInput) => string>,
+  ...Object.fromEntries(CHECKS.map((check) => [check, openTask])),
 };

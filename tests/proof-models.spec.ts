@@ -58,8 +58,10 @@ for (const width of [1280, 390]) test(`${width}px: five models share a quote and
     for (const other of allModels.filter(m => m !== check)) await expect(cards.filter({ hasText: `${other} 第2次` })).toHaveCount(1);
     await tabs.getByRole('button', { name: /第 2 次/ }).click();
   }
-  await root.locator('[data-resend=terra]').click();
-  expect(stub.at(`${modelPath}/checks/terra/status`)).toBe('queued');
-  for (const other of allModels.filter(m => m !== 'terra')) expect(stub.at(`${modelPath}/checks/${other}/status`)).toBe('done');
+  await expect(root.locator('[data-resend=open]')).toHaveCount(0);
+  await expect(root.locator('[data-resend=terra]')).toHaveCount(0);
+  await root.locator('[data-resend=astra]').click();
+  expect(stub.at(`${modelPath}/checks/astra/status`)).toBe('queued');
+  for (const other of allModels.filter(m => m !== 'astra')) expect(stub.at(`${modelPath}/checks/${other}/status`)).toBe('done');
   expect(Object.keys(stub.at(`${modelPath}/reports`) as object)).toHaveLength(10);
 });

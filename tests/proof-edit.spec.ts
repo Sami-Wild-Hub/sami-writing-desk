@@ -19,9 +19,9 @@ async function setup(page: Page, body = draft) {
   await page.getByRole('button', { name: '发送校稿', exact: true }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toBeTruthy();
   const id = new URL(page.url()).searchParams.get('doc')!;
-  expect(stub.at(`${book}/${id}/checks`)).toEqual({ open: { status: 'queued' } });
-  stub.server(`${book}/${id}/reports/open-1`, { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report, parsed: report });
-  stub.server(`${book}/${id}/checks/open/status`, 'done');
+  expect(stub.at(`${book}/${id}/checks`)).toEqual({ opus: { status: 'queued' } });
+  stub.server(`${book}/${id}/reports/opus-1`, { id: 'opus-1', check: 'opus', attempt: 1, createdAt: 1, report, parsed: report });
+  stub.server(`${book}/${id}/checks/opus/status`, 'done');
   stub.server(`${book}/${id}/status`, 'done');
   await expect(page.locator('.pcount')).toContainText('3 条反馈');
   return { stub, id };
@@ -56,7 +56,7 @@ for (const width of [1280, 390]) test(`${width}px: accept, undo, edit, persist, 
   await expect(field).toHaveText(fix);
   await expect(page.getByRole('textbox', { name: 'P2 正文', exact: true })).toHaveText('她走到了新码头。');
   expect(stub.at(`${book}/${id}/draft`)).toBe(draft);
-  expect(stub.at(`${book}/${id}/reports/open-1/report`)).toBe(report);
+  expect(stub.at(`${book}/${id}/reports/opus-1/report`)).toBe(report);
   await field.fill('他是手改后的男人。');
   await expect(cards.first().getByRole('button', { name: '撤销', exact: true })).toBeDisabled();
   await expect(cards.first()).toContainText('建议句已被修改，无法撤销');
@@ -69,7 +69,7 @@ for (const width of [1280, 390]) test(`${width}px: accept, undo, edit, persist, 
   await expect(cards.nth(1).getByRole('button', { name: '接受', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '全部重新发送', exact: true }).click();
   expect(stub.at(`${book}/${id}/checks/manuscript`)).toBeNull();
-  expect(stub.at(`${book}/${id}/checks/open/status`)).toBe('queued');
+  expect(stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
   expect(errors).toEqual([]);
 });
 
@@ -96,7 +96,7 @@ test('feedback arriving while editing retains the editor and displays unplaced i
   await field.fill('手改的段落。');
   const incoming = JSON.parse(report);
   incoming.items.push({ para: 'P99', quote: '没有这一段。', kind: '连续性', issue: '段号有误', evidence: [] });
-  stub.server(`${book}/${id}/reports/open-1/report`, JSON.stringify(incoming));
+  stub.server(`${book}/${id}/reports/opus-1/report`, JSON.stringify(incoming));
   await expect(page.locator('.pv .orphan .pitem')).toContainText('段号有误');
   await expect(field).toBeFocused();
   await expect(field).toHaveText('手改的段落。');

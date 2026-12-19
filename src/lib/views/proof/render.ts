@@ -5,23 +5,49 @@
 import { esc } from '../../archive/ui.ts';
 import { paraNumber, type Para } from './paragraphs.ts';
 import { readStoredReport, placeItems, type PlacedItem, type ReportItem, type ReportResult } from './report.ts';
-import { checksOf, ENDED, reportsOf, type ProofRecord, type ProofReport, type Status, type Step } from './store.ts';
+import { checksOf, ENDED, reportsOf, type KbSyncState, type ProofRecord, type ProofReport, type Status, type Step } from './store.ts';
 import { KINDS, LEVELS, SCOPE_LABEL, displayTitle, recheckSources, scopeOf, type Check } from './task.ts';
-import { MODELS, modelConfig } from './models.ts';
+import { isModelId, MODELS, modelConfig } from './models.ts';
 import { sentenceDiff } from './diff.ts';
 import { replacement } from './edit.ts';
 
 export type Filter = 'all' | Check;
 export type KindFilter = 'all' | (typeof KINDS)[number];
 export const MARK: Partial<Record<Check, string>> = { manuscript: '①' };
-export const NAME: Record<string, string> = { manuscript: '对照正文', ...Object.fromEntries(MODELS.map((model) => [model.id, model.label])) };
+export const NAME: Record<string, string> = {
+  manuscript: '对照正文',
+  open: 'GPT chat',
+  terra: 'Terra 6.1 max',
+  ...Object.fromEntries(MODELS.map((model) => [model.id, model.label])),
+};
 export const checkLabel = (check: Check) => check === 'manuscript' ? '① 对照正文' : NAME[check] ?? check;
 const about = (check: Check | 'fetch') => check === 'fetch' ? '本机 Luna 用 Google Drive 只读查找这一章' :
-  check === 'manuscript' ? '本机 Luna 对照资料库里的已写正文' : modelConfig(check)?.transport === 'gpt' ? 'ChatGPT 读 Novel Archivist 资料库' : '本机 CLI 读 KB 只读副本';
+  check === 'manuscript' ? '本机 Luna 对照资料库里的已写正文' : (check === 'open' || (modelConfig(check)?.transport as string | undefined) === 'gpt') ? 'ChatGPT 读 Novel Archivist 资料库' : '本机 CLI 读 KB 只读副本';
 const STATUS: Record<Status, string> = { queued: '排队', sending: '发送中', sent: '已发送', done: '完成', failed: '失败' };
 
 export const when = (ms: number) => new Date(ms).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const badge = (status: Status) => `<span class="pst st-${status}">${STATUS[status]}</span>`;
+
+export function kbSyncHtml({ kb, pending }: KbSyncState, requesting = false) {
+  const syncing = requesting || pending || kb?.status === 'syncing';
+  const chapter = kb?.chapter != null ? `C${kb.chapter}` : '未知';
+  const syncedAt = kb?.updatedAt ? when(kb.updatedAt) : '';
+  const pill = syncing
+    ? '<span class="pst st-sent">同步中</span>'
+    : kb?.status === 'ok'
+      ? '<span class="pst st-done">成功</span>'
+      : kb?.status === 'failed'
+        ? '<span class="pst st-failed">失败</span>'
+        : '<span class="pst">未同步</span>';
+  const summary = kb || syncing
+    ? `KB 最新：<b>${esc(chapter)}</b>${syncedAt ? ` · 最近同步 ${esc(syncedAt)}` : ''}${syncing ? ' · 正在同步…' : ''}`
+    : 'KB 尚未同步记录';
+  const error = !syncing && kb?.status === 'failed' && kb.error
+    ? `<p class="perr" role="alert">${esc(kb.error)}</p>`
+    : '';
+  return `<div class="pkb-row">${pill}<span class="pkb-meta">${summary}</span><span class="sp"></span>` +
+    `<button type="button" class="btn small" data-kb-pull${syncing ? ' disabled' : ''}>${syncing ? '同步中…' : '拉取最新'}</button></div>${error}`;
+}
 
 /** The record's check scope beside its title: legacy 不验语病, 只查文字, or 查所有 on a recheck. */
 export function scopeNote(record: Pick<ProofRecord, 'title' | 'skipProse'>) {
@@ -65,7 +91,7 @@ export function statusHtml(record: ProofRecord) {
       name: recheck ? `修改稿复校 · ${checkLabel(c)}` : checkLabel(c),
       about: recheck ? (scopeOf(record.title) === 'all' ? '查所有：完整 MC，旧报告去重' : '只查文字：机械错误、语病、错别字，旧报告去重') : about(c),
       step: record.checks[c]!,
-      resend: ended ? c : '' as const,
+      resend: ended && (isModelId(c) || c === 'manuscript') ? c : '' as const,
     })),
   ];
   const waiting = items.filter((item) => item.step.waiting);
@@ -79,7 +105,7 @@ export function statusHtml(record: ProofRecord) {
       : waiting.length
         ? '在排队等额度或资源，见上面的说明。'
         : '后台处理中，结果回来会自动显示。';
-  const all = ended ? '<button type="button" class="btn" data-resend="">全部重新发送</button>' : '';
+  const all = ended && checksOf(record).some((c) => isModelId(c) || c === 'manuscript') ? '<button type="button" class="btn" data-resend="">全部重新发送</button>' : '';
   return `<section class="pstatus" aria-label="校稿进度" aria-live="polite"><div class="pstatus-head">${badge(record.status)}` +
     `<span class="hint">${headHint}</span><span class="sp"></span>${all}</div>` +
     `${waitBanner}${record.error ? `<p class="perr" role="alert">${esc(record.error)}</p>` : ''}<ol>${items.map((item) => stepHtml(item.name, item.about, item.step, item.resend)).join('')}</ol></section>`;

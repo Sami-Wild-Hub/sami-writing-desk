@@ -125,13 +125,14 @@ test('a readable reply without watcher acceptance remains unavailable', () => {
 
 test('stored reproof uses saved completion and preserves old feedback without dedupCompleted', () => {
   const report = raw({ summary: '旧复校意见' });
-  const record = { title, draft: '他把书书放下。', status: 'done', checks: { open: { status: 'done' } },
+  const record = { title, draft: '他把书书放下。', status: 'done', checks: { open: { status: 'done' }, opus: { status: 'done' } },
     reports: { 'open-1': { id: 'open-1', check: 'open', attempt: 1, createdAt: 1, report, parsed: report } } };
   const progress = statusHtml(record);
   assert.match(progress, /校验已完成|st-done/);
   assert.doesNotMatch(progress, /st-failed/);
   assert.match(progress, /全部重新发送/);
-  assert.match(progress, /data-resend="open"/);
+  assert.match(progress, /data-resend="opus"/);
+  assert.doesNotMatch(progress, /data-resend="open"/);
   assert.match(historyHtml([record], '', () => '#'), /完成/);
   const html = resultHtml(splitParagraphs(record.draft), record, {}, 'all');
   assert.match(html, /class="issue"|data-accept=/);

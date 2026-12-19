@@ -95,7 +95,7 @@ test('the watcher CLI prints models and tasks, reads a reply, and refuses an emp
   assert.equal(task.status, 0);
   assert.equal(task.stdout, manuscriptTask({ slug: 'maritime-story', title: 'T', paras: splitParagraphs('甲。') }));
   assert.deepEqual(JSON.parse(run(['report'], reply({ items: [item] })).stdout), parseReport(reply({ items: [item] })));
-  const empty = run(['task'], JSON.stringify({ check: 'open', slug: 's', title: 'T', draft: '# 只有标题' }));
+  const empty = run(['task'], JSON.stringify({ check: 'opus', slug: 's', title: 'T', draft: '# 只有标题' }));
   assert.equal(empty.status, 2);
   assert.match(empty.stderr, /没有可编号的段落/);
   assert.equal(run(['task'], JSON.stringify({ check: 'nope', slug: 's', title: 'T', draft: '甲' })).status, 2);
@@ -205,7 +205,7 @@ test('revision recheck defaults to 只查文字 and never invokes full MC', () =
   const title = recheckTitle('C25 · 修改稿复校', [id]);
   assert.deepEqual(recheckSources(title), [id]);
   assert.equal(displayTitle(title), 'C25 · 修改稿复校');
-  const input = { slug: 'maritime-story', title, draft: '甲。\n乙。', check: 'open', skipProse: false };
+  const input = { slug: 'maritime-story', title, draft: '甲。\n乙。', check: 'opus', skipProse: false };
   const task = openTask({ ...input, paras: splitParagraphs(input.draft) });
   assert.match(task, /修改稿复校（只查文字：机械错误、语病、错别字）/);
   assert.match(task, /旧报告里的任何已讨论问题一律不再报告/);
@@ -214,21 +214,21 @@ test('revision recheck defaults to 只查文字 and never invokes full MC', () =
   const output = spawnSync(process.execPath, [cli, 'task'], { input: JSON.stringify(input), encoding: 'utf8' });
   assert.equal(output.status, 0);
   assert.equal(output.stdout, task);
-  const record = queuedRecord({ id: '20261128-010152-aa92', title, createdAt: 1, source: 'paste', draft: input.draft, driveName: '', skipProse: false }, ['open']);
-  assert.deepEqual(Object.keys(record.checks), ['open']);
+  const record = queuedRecord({ id: '20261128-010152-aa92', title, createdAt: 1, source: 'paste', draft: input.draft, driveName: '', skipProse: false }, ['opus']);
+  assert.deepEqual(Object.keys(record.checks), ['opus']);
 });
 
 test('查所有 / 只查文字 ride in the title; there is no scope that skips 语病', () => {
   const ids = ['20261128-010151-aa91', '20261128-010152-aa92'];
   const paras = splitParagraphs('甲。\n乙。');
-  const task = (title, check = 'open') => TASKS[check]({ slug: 'maritime-story', title, paras });
+  const task = (title, check = 'opus') => TASKS[check]({ slug: 'maritime-story', title, paras });
   // New proofs: full MC by default, 只查文字 marked.
   assert.equal(proofTitle('C23 初稿', 'all'), 'C23 初稿');
   assert.equal(proofTitle('C23 初稿', 'text'), 'C23 初稿 [只查文字]');
   assert.equal(scopeOf('C23 初稿'), 'all');
   assert.equal(scopeOf('C23 初稿 [只查文字]'), 'text');
   assert.equal(displayTitle('C23 初稿 [只查文字]'), 'C23 初稿');
-  for (const check of ['open', 'manuscript']) {
+  for (const check of ['opus', 'manuscript']) {
     const text = task('C23 初稿 [只查文字]', check);
     assert.equal(text, task('C23 初稿', check) + '\n本次只查 Tag `文字`：错别字、漏字漏词、剪切残字、复制粘贴重复、拼接造成的错误、语病及标点排版；跳过连续性、人物、世界设定、推演、资料补充、已排除。\n');
     assert.doesNotMatch(text, /\[只查文字\]|跳过 Tag `文字`/);
@@ -251,7 +251,7 @@ test('查所有 / 只查文字 ride in the title; there is no scope that skips �
   assert.match(text, /人物对白、口语化叙述、方言、有意的倒装/);
   assert.match(text, /不读 Novel Archivist、其他章节、Seed 或历史 KB/);
   assert.match(text, /从未报告过的机械错误、语病或错别字/);
-  const all = task(allTitle, 'terra');
+  const all = task(allTitle, 'astra');
   assert.match(all, /^# 修改稿复校（查所有：完整 MC）/);
   assert.match(all, /contracts\/manuscript-check\/semantic\.md/);
   assert.match(all, /历史 KB：novels\/maritime-story\/kb\//);
