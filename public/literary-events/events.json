@@ -2580,12 +2580,12 @@
       "format": "英语公开视频 · 12:36",
       "description": "2026年8月文学节录制；作者谈 Flesh 中叙事留白、人物行动及能动性。",
       "match": "以行为代替心理解释；控制读者获得的信息，观察沉默的人物如何在外部事件中呈现性格。",
-      "replay": "官方公开录像入口；未公布下架日期；未实播",
+      "replay": "官方公开录像；未公布下架日期",
       "url": "https://channel.louisiana.dk/video/david-szalayleaving-things-unsaid",
       "book": "Flesh",
       "isbn": "9781982122799",
       "recorded": true,
-      "status": "官方公开录像及发布日期已核实；未实播",
+      "status": "已看",
       "checked": "2026-12-13",
       "cover": "",
       "bookAuthor": "David Szalay",
@@ -2594,7 +2594,10 @@
         "9781982122805"
       ],
       "bookSource": "https://www.simonandschuster.com/books/Flesh/David-Szalay/9781982122799",
-      "coverSources": []
+      "coverSources": [],
+      "completed": true,
+      "personalRating": "喜欢",
+      "rewatch": false
     },
     {
       "host": "92NY · Unterberg Poetry Center",
