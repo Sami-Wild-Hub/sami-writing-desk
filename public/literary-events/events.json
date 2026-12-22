@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -2474,7 +2474,7 @@
       "isbn": "",
       "recorded": false,
       "status": "官方详情页显示2个名额；库存随时变化",
-      "checked": "2026-12-21",
+      "checked": "2026-12-22",
       "cover": "",
       "bookAuthor": "",
       "bookRole": "",
@@ -3183,6 +3183,70 @@
       "alternateIsbns": [],
       "bookSource": "https://www.netgalley.com/catalog/book/856250",
       "coverSources": []
+    },
+    {
+      "id": "cangro-scene-by-scene-2027",
+      "date": "2027-01-12",
+      "time": "6–8 PM",
+      "title": "Building Your Novel Scene by Scene",
+      "author": "Jacquelin Cangro",
+      "host": "Writing Workshops",
+      "topic": "craft",
+      "price": "paid",
+      "cost": "US$99 早鸟至 2026-12-29；之后 US$115",
+      "format": "Zoom",
+      "description": "从发展编辑角度研究场景目的、人物目标、冲突、行动、情绪变化及场景与概述的区别，含练习与问答。入门至中级。",
+      "match": "检查每个场景是否带来有意义的改变，如何同时推进情节与人物弧线；适合长篇修订。",
+      "replay": "未公布",
+      "url": "https://writingworkshops.com/products/building-your-novel-scene-by-scene-fiction-seminar",
+      "book": "",
+      "isbn": "",
+      "recorded": false,
+      "status": "官方有 Add to Cart 入口；库存未核实；早鸟 2026-12-29 截止",
+      "checked": "2026-12-22",
+      "cover": "",
+      "bookAuthor": "",
+      "bookRole": "",
+      "alternateIsbns": [],
+      "bookSource": "",
+      "coverSources": []
+    },
+    {
+      "id": "nadir-morrison-song-of-solomon-2027",
+      "date": "2027-04-06",
+      "time": "6–8 PM (Tuesdays through May 11)",
+      "title": "Writing with Toni Morrison: Song of Solomon Edition",
+      "author": "Leila C. Nadir (instructor) × Toni Morrison (featured author)",
+      "host": "Writing Workshops",
+      "topic": "craft",
+      "price": "paid",
+      "cost": "US$495 早鸟至 2027-03-23；之后 US$555",
+      "format": "Zoom · 6 sessions",
+      "description": "逐章细读小说并进行创作练习，涉及叙述声音、自由间接引语、物件与动作塑造人物、对话潜台词、私人生活与政治、转折及结尾；每周课堂反馈。",
+      "match": "研究家族历史、社会权力如何通过人物关系、动作、潜台词和叙事结构表现。",
+      "replay": "未公布",
+      "url": "https://writingworkshops.com/products/toni-morrison-song-of-solomon-writing-workshop-online-april-2027",
+      "book": "Song of Solomon",
+      "isbn": "9781400033423",
+      "recorded": false,
+      "status": "官方有 Add to Cart 入口；库存未核实；早鸟 2027-03-23 截止",
+      "checked": "2026-12-22",
+      "cover": "",
+      "bookAuthor": "Toni Morrison",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780679445043"
+      ],
+      "bookSource": "https://www.penguinrandomhouse.com/books/117657/song-of-solomon-by-toni-morrison/9780679445043/",
+      "coverSources": [],
+      "sessionDates": [
+        "2027-04-06",
+        "2027-04-13",
+        "2027-04-20",
+        "2027-04-27",
+        "2027-05-04",
+        "2027-05-11"
+      ]
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
