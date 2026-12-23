@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -2473,8 +2473,8 @@
       "book": "",
       "isbn": "",
       "recorded": false,
-      "status": "官方详情页显示2个名额；库存随时变化",
-      "checked": "2026-12-22",
+      "status": "官方详情页显示1个名额；库存随时变化",
+      "checked": "2026-12-23",
       "cover": "",
       "bookAuthor": "",
       "bookRole": "",
@@ -3247,6 +3247,65 @@
         "2027-05-04",
         "2027-05-11"
       ]
+    },
+    {
+      "id": "lethem-private-detective-newyorker-2026",
+      "date": "2026-12-20",
+      "time": "发布时刻未公布",
+      "title": "Private Detective Hired by Children: Reading and Author Interview",
+      "author": "Jonathan Lethem",
+      "host": "The New Yorker · The Writer’s Voice / This Week in Fiction",
+      "topic": "craft",
+      "price": "free",
+      "cost": "免费音频；文字访谈可能受阅读额度限制",
+      "format": "英语播客及文字访谈",
+      "description": "作者朗读短篇并谈如何借用硬汉侦探小说的传统形象，反转侦探与儿童之间的信息优势，并以人物对旧有能力的依恋表现其对外界变化的恐惧。",
+      "match": "研究人物权威与实际认知的落差、信息差如何生成情节，以及如何用熟悉的类型框架承载文学主题。",
+      "replay": "官方播客入口可访问；有效期未公布，未实际播放。",
+      "url": "https://www.newyorker.com/podcast/the-writers-voice/jonathan-lethem-reads-private-detective-hired-by-children",
+      "officialSource": "https://www.newyorker.com/books/this-week-in-fiction/jonathan-lethem-12-28-26",
+      "book": "Brooklyn Crime Novel",
+      "isbn": "9781838952211",
+      "recorded": false,
+      "status": "已发布；音频入口已核实",
+      "checked": "2026-12-23",
+      "cover": "",
+      "bookAuthor": "Jonathan Lethem",
+      "bookRole": "representative",
+      "alternateIsbns": [
+        "9781805460404",
+        "9780062938824",
+        "9780062938817"
+      ],
+      "bookSource": "https://atlantic-books.co.uk/book/brooklyn-crime-novel/",
+      "coverSources": []
+    },
+    {
+      "id": "yoseph-archival-research-2027",
+      "date": "2027-02-17",
+      "time": "6–8 PM",
+      "title": "Archival Research for Creative Writing",
+      "author": "Saaret E. Yoseph",
+      "host": "The Writer’s Center",
+      "topic": "craft",
+      "price": "paid",
+      "cost": "US$50 会员；US$60 非会员",
+      "format": "Zoom · 1 session",
+      "description": "介绍如何利用历史档案、解读史料缺失，并运用叙事重构；展示研究中的图像、文献与叙事版本，含练习。课程主要面向历史叙事、回忆录及公共史学。",
+      "match": "跨文类研究方法：适合历史小说作者学习如何在证据与叙事重构之间保持界限，并从原始资料中提取可用细节；并非专门的小说课。",
+      "replay": "未公布",
+      "url": "https://writer.org/event/archival-research-for-creative-writing-2/",
+      "book": "",
+      "isbn": "",
+      "recorded": false,
+      "status": "官方详情页显示15个名额；库存随时变化",
+      "checked": "2026-12-23",
+      "cover": "",
+      "bookAuthor": "",
+      "bookRole": "",
+      "alternateIsbns": [],
+      "bookSource": "",
+      "coverSources": []
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
