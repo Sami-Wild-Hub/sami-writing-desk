@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -2474,7 +2474,7 @@
       "isbn": "",
       "recorded": false,
       "status": "官方详情页显示1个名额；库存随时变化",
-      "checked": "2026-12-24",
+      "checked": "2026-12-25",
       "cover": "",
       "bookAuthor": "",
       "bookRole": "",
@@ -3203,7 +3203,7 @@
       "isbn": "",
       "recorded": false,
       "status": "官方有 Add to Cart 入口；库存未核实；早鸟 2026-12-29 截止",
-      "checked": "2026-12-24",
+      "checked": "2026-12-25",
       "cover": "",
       "bookAuthor": "",
       "bookRole": "",
@@ -3369,6 +3369,65 @@
       "coverSources": [
         "https://upittpress.org/wp-content/uploads/2024/05/9780822967347-381x502.jpg"
       ]
+    },
+    {
+      "id": "arvon-lily-king-creating-character-2027",
+      "date": "2027-09-07",
+      "time": "2–4 PM",
+      "title": "Creating Character",
+      "author": "Lily King",
+      "host": "Arvon",
+      "topic": "craft",
+      "price": "paid",
+      "cost": "£40；符合条件者 £20",
+      "format": "Zoom webinar",
+      "description": "以《Writers & Lovers》和《Heart the Lover》的创作方法为例，通过人物与对话练习研究人物关系中的张力、情感和复杂性。",
+      "match": "通过人物互动、对话及关系的细微变化写出情感而不流于煽情。",
+      "replay": "注册者可回看；单场详情称次日发送且不限时，总览称最多一个月，建议一月内观看。",
+      "url": "https://www.arvon.org/writing-courses/courses-retreats/masterclass-fiction-16/",
+      "book": "Heart the Lover",
+      "isbn": "9780802165176",
+      "recorded": false,
+      "status": "有 Book 入口；库存未独立核实",
+      "checked": "2026-12-25",
+      "cover": "",
+      "bookAuthor": "Lily King",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780802165183"
+      ],
+      "bookSource": "https://groveatlantic.com/book/heart-the-lover/",
+      "coverSources": []
+    },
+    {
+      "id": "literary-arts-nguyen-sympathizer-2018",
+      "date": "2018-05-08",
+      "time": "未公布",
+      "title": "Viet Thanh Nguyen (Rebroadcast)",
+      "author": "Viet Thanh Nguyen",
+      "host": "Literary Arts · The Archive Project",
+      "topic": "reading",
+      "price": "free",
+      "cost": "免费",
+      "format": "英语播客",
+      "description": "朗读《The Sympathizer》，并谈及战后在美国长大的越南难民经历；小说围绕政治信念与个人忠诚发生冲突的双重身份人物。",
+      "match": "研究政治历史与私人忠诚的冲突、矛盾叙述声音如何支撑文学性与情节并重的小说。",
+      "replay": "官方提供免费音频播放和下载入口；期限未公布；未实播。",
+      "url": "https://literary-arts.org/archive/viet-thanh-nguyen-rebroadcast/",
+      "book": "The Sympathizer",
+      "isbn": "9780802124944",
+      "recorded": false,
+      "status": "公开音频入口可见；未实播",
+      "checked": "2026-12-25",
+      "cover": "",
+      "bookAuthor": "Viet Thanh Nguyen",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780802123459",
+        "9780802191694"
+      ],
+      "bookSource": "https://groveatlantic.com/book/the-sympathizer/",
+      "coverSources": []
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
