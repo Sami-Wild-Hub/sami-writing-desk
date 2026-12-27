@@ -2,7 +2,7 @@
 
 书页的第三个视图（`?book=<slug>&view=proof`）。交一份新稿，可勾选多个模型分别做 Manuscript Check（MC），结果逐条显示在同一页的原文旁边，可直接改稿、接受建议并复制正文。
 
-- **Opus 5.5 high / Astra 6.3 high / Neon high**：由本机 CLI 读取 Novel Archivist 的只读 KB 副本（GPT chat 与 Terra 6.1 max 已在 `models.ts` 注释停用，旧记录照常显示）。
+- **Opus 5.6 high / Astra 6.3 high / Neon high**：由本机 CLI 读取 Novel Archivist 的只读 KB 副本（GPT chat 与 Terra 6.1 max 已在 `models.ts` 注释停用，旧记录照常显示）。
 
 所有模型都按 `leahthemule/novel-knowledge-base@main` 的 `contracts/shared/kb-use/manuscript-check.md` 入口和 `contracts/manuscript-check/semantic.md` 核心合同执行，不在任务里另写检查规则。网页用同一种 JSON 承载合同报告项，覆盖合同的 `report.md` 输出格式。
 
@@ -11,7 +11,7 @@
 1. 「＋ 新校稿」：选择稿子来源：
    - 「贴入或上传」：写标题（如「C23 初稿」），贴入新稿，或上传 `.txt` / `.md`；
    - 「从 Drive 取」：先填标题上面的「章节」。`22`、`c22`、`第22章`、`22章`、`第二十二章` 统一存为现有字段 `driveName: C22`；其他名字照填照存。标题自动建议如 `C22 第2稿`：本书历史里同章标题的最大稿次加一，`初稿` 算 1，没有历史从 1 开始，取稿失败的记录不算。历史稍后到达也更新建议；手改标题后保留手改，清空标题恢复自动填。后台让本机 Luna 用 Google Drive plugin 只读扫描并取回正文。
-2. 勾选本次要运行的模型，至少勾选一个；第一次默认只勾 Opus 5.5 high。模型选择按「只查文字」分别记在本浏览器，切换该选项会切换对应记忆。检查范围有两档，没有不查语病的一档：默认「查所有」，执行完整 MC；勾「只查文字」只查 Tag `文字`，即机械错误、语病和错别字，跳过连续性、人物、世界设定、推演、资料补充、已排除。发稿前页面顶部显示 KB 最新章号、最近一次同步时间及成功/失败状态（失败显示原因），点「拉取最新」触发后台同步。点「发送校稿」后，记录马上存进历史，页面跟着显示进度：排队 → 发送中 → 已发送（附对话链接或 CLI 任务号）→ 完成 / 失败（写明原因）。
+2. 勾选本次要运行的模型，至少勾选一个；第一次默认只勾 Opus 5.6 high。模型选择按「只查文字」分别记在本浏览器，切换该选项会切换对应记忆。检查范围有两档，没有不查语病的一档：默认「查所有」，执行完整 MC；勾「只查文字」只查 Tag `文字`，即机械错误、语病和错别字，跳过连续性、人物、世界设定、推演、资料补充、已排除。发稿前页面顶部显示 KB 最新章号、最近一次同步时间及成功/失败状态（失败显示原因），点「拉取最新」触发后台同步。点「发送校稿」后，记录马上存进历史，页面跟着显示进度：排队 → 发送中 → 已发送（附对话链接或 CLI 任务号）→ 完成 / 失败（写明原因）。
 3. 新记录的 `checks` 为每个勾选模型各一个 step；Drive 不再隐含增加检查。已有旧记录（包括 `manuscript`/①）照旧显示，不迁移。左边是分段编号的原文、完整原句标黄，右边每条反馈对齐段落，标模型名，可按模型及 MC Tag 组合筛选；手机上反馈列在上面，点一条跳到原文。`已排除` 的卡片和原句灰显，单独计数；同一句还有其他反馈时保留标黄。每张卡片底部的「上一条 / 下一条」在当前筛选后的反馈之间跳：桌面上跳到那张卡片并闪一下它的原句，手机上跳到那张卡片本身；第一张没有「上一条」，最后一张没有「下一条」。
 4. 每段正文可直接编辑，段号不变。有 `fix` 的反馈显示逐字增删高亮的「建议」句，可「接受」或「撤销」；原句手改、找不到或重复出现无法确定位置时按钮不可用并写明原因。
 5. 随滚动可见的「复制正文」复制当前全文，每段一行、不带段号。「还原原稿」确认后清除本条记录的本机修改。改动按账号、书和记录 id 存本浏览器 localStorage，刷新保留，不回写数据库或 data repo 的 `draft.md`。
@@ -100,7 +100,7 @@ Step = { status, attempt?, chat?, job?, waiting?, error?, at? }
 
 任务文字在 `src/lib/views/proof/task.ts`，下面是它对 `maritime-story`、标题「C23 初稿」、两段占位新稿生成的全文（`tests/proof.test.mjs` 会检查这里和代码一致；改了模板要同步改这里）。后台把它存成 data 仓库里的 `task-*.md`，ChatGPT 收到的消息只是一句「读这个文件，按它做，把 JSON 推到某路径」。
 
-### 模型任务（GPT chat、Opus 5.5 high、Terra 6.1 max、Astra 6.3 high、Neon high 共用）
+### 模型任务（GPT chat、Opus 5.6 high、Terra 6.1 max、Astra 6.3 high、Neon high 共用）
 
 ```text
 请按 leahthemule/novel-knowledge-base（main 分支）的 contracts/shared/kb-use/manuscript-check.md 入口及 contracts/manuscript-check/semantic.md 核心合同执行 Manuscript Check（MC）。

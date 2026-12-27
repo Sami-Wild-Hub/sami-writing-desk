@@ -57,12 +57,12 @@ test('new requests choose models, reject an empty selection, and remember each s
   const form = view(page);
   await expect(form.getByLabel('GPT chat')).toHaveCount(0);
   await expect(form.getByLabel('Terra 6.1 max')).toHaveCount(0);
-  await form.getByLabel('Opus 5.5 high').uncheck();
+  await form.getByLabel('Opus 5.6 high').uncheck();
   await form.getByLabel('标题').fill('多模型测试');
   await form.getByLabel('新稿').fill('甲。');
   await form.getByRole('button', { name: '发送校稿' }).click();
   await expect(form.locator('[data-err]')).toHaveText('至少勾选一个校稿模型。');
-  await form.getByLabel('Opus 5.5 high').check();
+  await form.getByLabel('Opus 5.6 high').check();
   await form.getByLabel('Astra 6.3 high').check();
   await form.getByLabel('Neon high').check();
   await form.getByRole('button', { name: '发送校稿' }).click();
@@ -73,12 +73,12 @@ test('new requests choose models, reject an empty selection, and remember each s
   });
   await page.goto('book/?book=maritime-story&view=proof');
   await form.getByLabel('只查文字').check();
-  await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
+  await expect(form.getByLabel('Opus 5.6 high')).toBeChecked();
   await expect(form.getByLabel('Astra 6.3 high')).not.toBeChecked();
   await expect(form.getByLabel('Neon high')).not.toBeChecked();
   await form.getByLabel('Neon high').check();
   await form.getByLabel('只查文字').uncheck();
-  await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
+  await expect(form.getByLabel('Opus 5.6 high')).toBeChecked();
   await expect(form.getByLabel('Astra 6.3 high')).toBeChecked();
   await expect(form.getByLabel('Neon high')).toBeChecked();
 });
@@ -94,7 +94,7 @@ test('revision recheck defaults to the current models used by its source record'
   await page.getByRole('button', { name: '修改稿复校' }).click();
   const form = view(page);
   await expect(form.getByRole('heading', { name: '修改稿复校' })).toBeVisible();
-  await expect(form.getByLabel('Opus 5.5 high')).toBeChecked();
+  await expect(form.getByLabel('Opus 5.6 high')).toBeChecked();
   await expect(form.getByLabel('Astra 6.3 high')).not.toBeChecked();
   await expect(form.getByLabel('Neon high')).not.toBeChecked();
 });
@@ -240,28 +240,28 @@ test('a failed check says why; resending it queues it again and keeps the old re
   });
   report(stub, id, 'manuscript', 1, manuscript);
   stub.server(`${book}/${id}/checks/opus`, { status: 'failed', attempt: 1, job: `proofdesk-${id}-opus-1`, error: '60 分钟内没收到报告', at: Date.now() });
-  stub.server(`${book}/${id}/error`, 'Opus 5.5 high：60 分钟内没收到报告');
+  stub.server(`${book}/${id}/error`, 'Opus 5.6 high：60 分钟内没收到报告');
   stub.server(`${book}/${id}/status`, 'failed');
   await expect(view(page).locator('.pstatus-head .pst')).toHaveText('失败');
-  await expect(view(page).locator('.pstatus > .perr')).toHaveText('Opus 5.5 high：60 分钟内没收到报告');
-  await expect(step(page, 'Opus 5.5 high').locator('.perr')).toHaveText('60 分钟内没收到报告');
+  await expect(view(page).locator('.pstatus > .perr')).toHaveText('Opus 5.6 high：60 分钟内没收到报告');
+  await expect(step(page, 'Opus 5.6 high').locator('.perr')).toHaveText('60 分钟内没收到报告');
   await expect(items(page)).toHaveCount(2);
 
-  await step(page, 'Opus 5.5 high').getByRole('button', { name: '重新发送' }).click();
+  await step(page, 'Opus 5.6 high').getByRole('button', { name: '重新发送' }).click();
   await expect(page.locator('.toast')).toContainText('已重新排队');
   await expect.poll(() => stub.at(`${book}/${id}/status`)).toBe('queued');
   expect(stub.at(`${book}/${id}/checks/opus/status`)).toBe('queued');
   expect(stub.at(`${book}/${id}/checks/manuscript/status`)).toBe('done');
   expect(stub.at(`${book}/${id}/checks/opus/attempt`)).toBe(1);
   expect(stub.at(`${book}/${id}/skipProse`)).toBe(true);
-  await expect(step(page, 'Opus 5.5 high').locator('.pst')).toHaveText('排队');
+  await expect(step(page, 'Opus 5.6 high').locator('.pst')).toHaveText('排队');
 
   // The second send's report arrives next to the first check's; a bad reply is shown as is.
   stub.server(`${book}/${id}/checks/opus`, { status: 'done', attempt: 2, job: `proofdesk-${id}-opus-2`, at: Date.now() });
   report(stub, id, 'opus' as 'open', 2, '抱歉，我暂时无法访问这个仓库。');
   stub.server(`${book}/${id}/error`, null);
   stub.server(`${book}/${id}/status`, 'done');
-  await expect(view(page).locator('.perr')).toContainText('Opus 5.5 high 第 2 次的回复读不出来');
+  await expect(view(page).locator('.perr')).toContainText('Opus 5.6 high 第 2 次的回复读不出来');
   await expect(view(page).locator('.raw pre')).toHaveText('抱歉，我暂时无法访问这个仓库。');
   report(stub, id, 'opus' as 'open', 3, open);
   await expect(view(page).locator('.rtabs button')).toHaveCount(2);
