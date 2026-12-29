@@ -87,5 +87,24 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await harborCard.locator('.tog').click();
   await expect(panel).toHaveCount(0);
   await expect(harborCard.locator('.tog')).toHaveText('展开');
+
+  // On a phone the panel also closes from its bottom button and returns to the card.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await harborCard.locator('.tog').click();
+  await panel.locator('.shut').click();
+  await expect(panel).toHaveCount(0);
+  await expect(harborCard.locator('.tog')).toHaveText('展开');
+  await expect(harborCard.locator('.tog')).toBeInViewport();
+
+  // The phone filters slide in from the left-edge tab, which shows how many are active.
+  const tab = page.locator('.lib-ftab');
+  const shelf = page.locator('#f input[data-k="书架"][value="类型文学"]');
+  await expect(shelf).toBeHidden();
+  await tab.click();
+  await shelf.check();
+  await expect(page.locator('.lib-card')).toHaveCount(1);
+  await expect(tab).toHaveText('筛选1');
+  await page.mouse.click(370, 400);
+  await expect(shelf).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -18,12 +18,14 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
   root.innerHTML = `<div class="lib-page"><header class="lib-bar"><h1>Library</h1>` +
     `<select id="novel" aria-label="为哪本小说找书"></select>` +
     `<input type="search" id="lib-search" placeholder="书名、作者" aria-label="搜索书名、作者"></header>` +
+    `<button type="button" class="lib-ftab" aria-controls="f" aria-expanded="false">筛选<b></b></button>` +
     `<aside class="lib-filters" id="f"></aside><section class="lib-grid" aria-label="推书列表"></section></div>`;
 
   const page = root.querySelector<HTMLElement>('.lib-page')!;
   const novelSelect = root.querySelector<HTMLSelectElement>('#novel')!;
   const searchInput = root.querySelector<HTMLInputElement>('#lib-search')!;
   const filtersEl = root.querySelector<HTMLElement>('#f')!;
+  const filterTab = root.querySelector<HTMLButtonElement>('.lib-ftab')!;
   const grid = root.querySelector<HTMLElement>('.lib-grid')!;
 
   const names = [...new Set(books.flatMap((b) => b.novels ?? []))];
@@ -75,6 +77,7 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
       const k = input.dataset.k!;
       (active[k] ??= []).push(input.value);
     });
+    filterTab.querySelector('b')!.textContent = String(Object.values(active).flat().length || '');
     const matched = books
       .map((book, index) => [book, index] as const)
       .filter(([book]) => inNovel(book) &&
@@ -98,7 +101,22 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
     }
     draw();
   });
+  // Phone only: the left-edge tab slides the filters in; tapping the backdrop (the page itself) closes them.
+  page.addEventListener('click', (event) => {
+    const onTab = filterTab.contains(event.target as Node);
+    if (!onTab && event.target !== page) return;
+    const open = onTab && !page.classList.contains('filters-open');
+    page.classList.toggle('filters-open', open);
+    filterTab.setAttribute('aria-expanded', String(open));
+  });
   grid.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('.shut')) {
+      const card = grid.querySelector(`.tog[data-i="${openIndex}"]`)?.closest('.lib-card');
+      openIndex = null;
+      shut();
+      card?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const toggle = (event.target as Element).closest<HTMLButtonElement>('.tog');
     if (!toggle) return;
     const idx = Number(toggle.dataset.i);

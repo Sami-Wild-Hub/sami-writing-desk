@@ -113,7 +113,7 @@ export function renderPanelInner(book: LibraryBook): string {
   const chatsHtml = book.chats?.length
     ? `<h3>原聊天</h3><p>${book.chats.map(([title, id]) => `<a href="https://chatgpt.com/c/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`).join('、')}</p>`
     : '';
-  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div>`;
+  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div><button type="button" class="shut">收起</button>`;
 }
 
 export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook) => boolean): string {
