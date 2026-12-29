@@ -12,6 +12,7 @@ const spine = (title: string) => (title.match(/\b[A-Z]/g)?.join('') ?? title).sl
   <header class="site">
     <a class="logo" href={base}><i aria-hidden="true">离</i><b>小离总周报</b></a>
     <span class="sp"></span>
+    <button type="button" class="btn" id="rl-open" hidden>写作书单</button>
     <a class="btn" href={withBase("/literary-events/")}>Literary Events</a>
     <span class="who" id="home-who"></span>
     <button type="button" class="btn" id="home-sign-in" hidden>登录</button>
@@ -66,5 +67,111 @@ const spine = (title: string) => (title.match(/\b[A-Z]/g)?.join('') ?? title).sl
       appId: import.meta.env.PUBLIC_FIREBASE_APP_ID,
       householdId: import.meta.env.PUBLIC_FAMILY_HOUSEHOLD_ID,
     });
+  </script>
+  <dialog id="reading-list" aria-label="写作书单">
+    <header><button class="btn" id="rl-close">关闭 ×</button><small>READING LIST　/　FICTION</small>
+    <h2>写作书单</h2><div id="rl-count"></div>
+    <progress id="rl-progress" max="55" value="0"></progress>
+    <div id="rl-tools">
+      <input id="rl-query" type="search" placeholder="搜索书名、作者、笔记" aria-label="搜索书单"/>
+      <select id="rl-theme" aria-label="主题"><option value="">全部主题</option></select>
+      <select id="rl-status" aria-label="阅读状态"><option value="">全部状态</option><option>想读</option><option>在读</option><option>已读</option><option>搁置</option></select>
+      <label><input type="checkbox" id="rl-top"/> 优先五本</label>
+    </div>
+    <small id="rl-save" role="status">进度与笔记仅保存在此浏览器</small></header>
+    <div id="rl-list"></div>
+  </dialog>
+  <style is:global>
+    #reading-list{color:var(--ink);background:#fbfaf6;color-scheme:light;color:#272f2c;border:0;border-radius:14px;padding:0;width:min(94vw,820px);height:88dvh;overscroll-behavior:contain}
+    #reading-list::backdrop{background:#14262288}
+    #reading-list header{background:#fbfaf6;position:sticky;top:0;padding:18px 5% 10px;border-bottom:1px solid #dadad2}
+    #reading-list h2{margin:4px 0;font-size:24px}
+    #reading-list small,#reading-list summary{color:#54645d;font-size:13px}
+    #reading-list progress{width:100%;height:7px;accent-color:#276552}
+    #rl-close,#rl-list select{float:right}
+    #rl-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0;font-size:14px}
+    #reading-list :is(input:not([type=checkbox]),select,textarea,button){background:white;color:#253b33;border:1px solid #ccd3cd;border-radius:7px;padding:8px;font:inherit;max-width:100%}
+    #rl-query{flex:1;min-width:185px}
+    #rl-list{padding:0 5% 24px}
+    #rl-list article{padding:19px 0;border-bottom:1px solid #deded5}
+    #rl-list a{display:block;font:bold 21px/1.25 Georgia,serif;color:#224f45;margin:5px 86px 5px 0;text-decoration:none}
+    #rl-list a:hover{text-decoration:underline}
+    #rl-list summary{cursor:pointer;padding-top:9px}
+    #rl-list textarea{width:100%;margin-top:10px}
+    #rl-list strong{color:#a24f2e}
+    @media(max-width:640px){.home-page header.site{flex-wrap:wrap;height:auto;row-gap:6px}.home-page #rl-open{order:3}.home-page header.site a[href*="literary-events"]{order:4}#rl-query{flex-basis:100%}#rl-tools{font-size:13px}}
+  </style>
+  <script is:inline>
+  (() => {
+    const el=id=>document.getElementById('rl-'+id), dialog=document.getElementById('reading-list');
+    const books=`Irwin Shaw|男性关系|成功如何改变手足之间的旧账？|Rich Man, Poor Man|Nightwork|Beggarman, Thief|Acceptable Losses
+Susan Howatch|婚姻与财产|经济上的援助从哪一刻起变成了私人义务？|The Rich Are Different|The Wheel of Fortune
+Louis Auchincloss|男性关系|合伙人怎样借一件公事表达私人不满？|The Partners|The Rector of Justin|The Embezzler|The House of Five Talents
+Penny Vincenzi|家族与继承|遗嘱让哪些原本互不相干的人坐到了一起？|Old Sins|Wicked Pleasures|An Outrageous Affair|The Dilemma
+Noel Barber|地域与时代|商业家族怎样把婚事变成两家的公共事务？|Tanamera|A Farewell to France|The Other Side of Paradise|The Weeping and the Laughter
+W. Somerset Maugham|婚姻与财产|换了生活环境，妻子第一次看见丈夫的哪一面？|The Painted Veil
+Georgette Heyer|婚姻与财产|谁付账，谁因此失了体面？|A Civil Contract
+Edith Wharton|社交与名誉|旁人的善意安排如何缩小一个女人的选择？|The Age of Innocence|The House of Mirth
+James Clavell|商业冲突|几笔各有期限的交易怎样互相牵制？|Noble House
+John le Carré|地域与时代|旧交情能让一个人承担多大风险？|The Honourable Schoolboy
+Elizabeth Jane Howard|婚姻与财产|同一桩家事，每个人各自知道多少？|The Light Years|Marking Time|Confusion|Casting Off
+Arthur Hailey|商业冲突|日常工作中哪个环节最容易引发连锁反应？|The Moneychangers|Hotel|Airport|Wheels|Overload
+Jeffrey Archer|商业冲突|两个人分别做了什么合理的决定，最终结下私怨？|Kane and Abel|The Prodigal Daughter|First Among Equals|As the Crow Flies
+Sidney Sheldon|家族与继承|上一代的野心怎样改变子女的婚姻？|Master of the Game|The Other Side of Midnight|Bloodline|If Tomorrow Comes
+Harold Robbins|商业冲突|家族企业里，谁有能力把私怨带进董事会？|The Betsy|The Carpetbaggers|The Adventurers|The Pirate
+Rosamunde Pilcher|家族与继承|家中旧物突然升值，谁最先改变了态度？|The Shell Seekers|September|Coming Home
+Shirley Conran|社交与名誉|当下的哪个问题让读者急于追问往事？|Lace|Lace II|Savages|Crimson
+Barbara Taylor Bradford|家族与继承|创办人还在，子女怎样提前分配家产？|A Woman of Substance|Hold the Dream|To Be the Best`.split('\n').flatMap((line,i)=>{
+      const [author,theme,prompt,...titles]=line.split('|');
+      return titles.map((title,j)=>({author,theme,prompt,title,rank:i<5&&!j?i+1:0}));
+    }).sort((a,b)=>(a.rank||99)-(b.rank||99));
+    for(const theme of new Set(books.map(b=>b.theme))) el('theme').add(new Option(theme,theme));
+    const lead=document.getElementById('home-lead');
+    function access(){
+      el('open').hidden=!lead.hidden;
+      if(!lead.hidden){dialog.close();el('list').replaceChildren()}
+      else if(location.hash==='#reading-list'&&!dialog.open) openList();
+    }
+    function counts(){
+      const count=s=>books.filter(b=>b.status===s).length;
+      el('count').textContent='已读 '+count('已读')+' / '+books.length+'　·　在读 '+count('在读')+'　·　18 位作者';
+      el('progress').value=count('已读');
+    }
+    function save(b){
+      try{localStorage.setItem(b.key,JSON.stringify({status:b.status,note:b.note}));el('save').textContent='已保存到此浏览器'}
+      catch{el('save').textContent='保存失败，请复制笔记并检查浏览器存储'}
+    }
+    function render(){
+      const list=el('list');list.replaceChildren();counts();
+      for(const b of books){
+        if(el('top').checked&&!b.rank||el('theme').value&&b.theme!==el('theme').value||el('status').value&&b.status!==el('status').value||![b.title,b.author,b.note].join(' ').toLowerCase().includes(el('query').value.trim().toLowerCase()))continue;
+        const row=document.createElement('article');
+        row.innerHTML='<select><option>想读</option><option>在读</option><option>已读</option><option>搁置</option></select><small>'+(b.rank?'<strong>优先 0'+b.rank+'　</strong>':'')+b.theme+'</small><a target="_blank" rel="noopener noreferrer" href="https://www.goodreads.com/search?q='+encodeURIComponent(b.title+' '+b.author)+'">'+b.title+' ↗</a>'+b.author+'<details><summary></summary><textarea rows="4" placeholder="记下场景、页码或写作灵感"></textarea></details>';
+        const [status,summary,note]=['select','summary','textarea'].map(s=>row.querySelector(s));
+        status.value=b.status;status.setAttribute('aria-label',b.title+' 阅读状态');
+        status.onchange=()=>{b.status=status.value;save(b);counts();if(el('status').value)render()};
+        note.value=b.note;note.setAttribute('aria-label',b.title+' 笔记');
+        const label=()=>summary.textContent=(b.note?'已记笔记':'写笔记')+' · '+b.prompt;
+        label();note.oninput=()=>{b.note=note.value;label();save(b)};
+        list.append(row);
+      }
+      if(!list.children.length)list.textContent='没有符合条件的书，请调整筛选。';
+    }
+    function openList(){
+      const user=document.querySelector('#home-account-menu small')?.textContent;
+      if(!user||!lead.hidden)return;
+      for(const b of books){
+        b.key='desk:fiction:'+user+':'+b.title;
+        let data={};try{data=JSON.parse(localStorage.getItem(b.key)||'{}')||{}}catch{el('save').textContent='无法读取本机记录'}
+        b.note=data.note||'';b.status=data.status||'想读';
+      }
+      render();dialog.showModal();
+    }
+    el('open').onclick=()=>{history.replaceState(null,'','#reading-list');openList()};
+    el('close').onclick=()=>dialog.close();
+    dialog.onclose=()=>{if(location.hash==='#reading-list')history.replaceState(null,'',location.pathname+location.search)};
+    el('tools').oninput=()=>{render();dialog.scrollTop=0};
+    new MutationObserver(access).observe(lead,{attributes:true,attributeFilter:['hidden']});access();
+  })();
   </script>
 </BaseLayout>
