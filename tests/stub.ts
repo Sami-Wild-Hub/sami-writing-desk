@@ -102,6 +102,67 @@ async function canonicalOutline() {
   return { plot, plan, commit: 'workspace-v7' };
 }
 
+const librarySampleBooks = [
+  {
+    title: 'Harbor Ledger',
+    author: 'Clara Venn',
+    gender: '♀',
+    year: 1928,
+    category: 'Literary',
+    novels: ['潮汐旧约', '灰铁之城'],
+    recommend: 4.5,
+    cover: 'https://example.com/covers/harbor-ledger.jpg',
+    awards: [['获奖', 'Sample Fiction Prize 1929'], ['短名单', 'Maritime Critics Award 1928']],
+    era: ['1914–1939'],
+    tags: { 年代: ['1920s'], 地区: ['香港', '英国'], 题材: ['航运与商行', '婚姻与旧情'] },
+    reason: ['写商行账本与旧情交织的样本书。', 'Useful study of polite rivalry inside a shipping house.'],
+    blurb: ['A shipping clerk uncovers a secret ledger in 1920s Hong Kong.'],
+    ratings: { scale: 10, estimated: true, compare: 'Reference Novel', items: [['Prose', 8, 7.5], ['Plot architecture', 7.5, 9]] },
+    more: [['写作切口', ['重点看第 3 章的晚宴交锋。']], ['HTML <script>test</script>', ['Escaped <img src=x onerror=alert(1)> text.']]],
+    links: { Amazon: 'https://example.com/harbor-ledger', BadHttp: 'http://example.com/insecure', BadJs: 'javascript:alert(1)' },
+    chats: [['Sample Chat', 'chat-sample-1']],
+    mine: { read: false, rating: null, review: '' },
+  },
+  {
+    title: 'Iron Foundry',
+    author: 'Martin Hale',
+    gender: '♂',
+    year: 2019,
+    category: '类型文学',
+    novels: ['灰铁之城'],
+    recommend: 3.5,
+    cover: 'https://example.com/covers/iron-foundry.jpg',
+    awards: [],
+    era: ['战后至 1960 年代'],
+    tags: { 年代: ['1950s'], 地区: ['美国'], 题材: ['犯罪与黑帮', '家业与继承'] },
+    reason: ['家族企业与码头帮派的样本书。'],
+    blurb: ['Two brothers divide a steel port after the war.'],
+    more: [['节奏拆解', ['开场三章就亮出全部利害关系。']]],
+    links: { Goodreads: 'https://example.com/iron-foundry' },
+    chats: [],
+    mine: { read: false, rating: null, review: '' },
+  },
+  {
+    title: 'Already Finished Book',
+    author: 'Nora Reed',
+    gender: '♀',
+    year: 2021,
+    category: 'Nonfiction',
+    novels: ['潮汐旧约', '灰铁之城'],
+    recommend: 5,
+    cover: 'https://example.com/covers/already-finished.jpg',
+    awards: [],
+    era: ['1970 年代以后'],
+    tags: { 年代: ['1980s'], 地区: ['英国'], 题材: ['回忆录'] },
+    reason: ['这本已读，不应出现在推书页。'],
+    blurb: ['A memoir that is already marked as read.'],
+    more: [['备注', ['已读样本。']]],
+    links: { Amazon: 'https://example.com/already-finished' },
+    chats: [],
+    mine: { read: true, rating: 5, review: '' },
+  },
+];
+
 async function database({ canonical = false } = {}) {
   const first = env.NOVEL_STUB_DB ? JSON.parse(await readFile(env.NOVEL_STUB_DB, 'utf8')) as Tree : stubBook('Maritime Story', fixture('Ann·Bo'));
   // Public CI can check archive entry metadata without supplying private outline documents.
@@ -138,13 +199,17 @@ async function database({ canonical = false } = {}) {
     scope: (book.manifest as Tree).scope,
     version: book.version, imageVersion: book.imageVersion,
   }]));
-  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync } } } as Tree;
+  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync, library: { books: JSON.stringify(librarySampleBooks), updatedAt: '2026-12-29T00:00:00Z' } } } } as Tree;
 }
 
 /** Stubs Firebase for `page`; returns the database paths the page reads, with `server(path,
  * value)` to change the tree as another writer would (the page's live listeners hear it). */
-export async function stubFirebase(page: Page, { signedIn = true, canonical = false } = {}) {
+export async function stubFirebase(page: Page, { signedIn = true, canonical = false, member = true } = {}) {
   const db = await database({ canonical });
+  if (!member) {
+    delete ((db.households as Tree)[stub.householdId] as Tree).members;
+    ((db.households as Tree)[stub.householdId] as Tree).members = {};
+  }
   const reads: string[] = [];
   let hold = false;
   const receipts: (() => void)[] = [];

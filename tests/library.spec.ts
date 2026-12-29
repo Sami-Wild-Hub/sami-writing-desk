@@ -1,0 +1,91 @@
+// Browser tests for /library/: auth gating, unread filtering, search, novel persistence, panels, and XSS safety.
+import { expect, test } from '@playwright/test';
+import { stubFirebase, watchErrors } from './stub.ts';
+
+test('home page links to /library/ alongside 写作书单', async ({ page }) => {
+  await page.goto('./');
+  const libLink = page.locator('#lib-open');
+  await expect(libLink).toHaveText('Library');
+  await expect(libLink).toHaveAttribute('href', /\/library\/$/);
+  await expect(page.locator('#rl-open')).toHaveText('写作书单');
+});
+
+test('signed out and pending visitors cannot see any library books', async ({ page }) => {
+  await page.goto('./library/');
+  await expect(page.locator('#library-auth')).toBeVisible();
+  await expect(page.locator('#novel-sign-in')).toBeVisible();
+  await expect(page.locator('#library-app')).toBeHidden();
+  await expect(page.locator('#library-app')).toBeEmpty();
+
+  await stubFirebase(page, { signedIn: true, member: false });
+  await page.goto('./library/');
+  await expect(page.locator('#library-auth')).toContainText('等待批准');
+  await expect(page.locator('#library-app')).toBeHidden();
+  await expect(page.locator('#library-app')).toBeEmpty();
+});
+
+test('signed-in member can filter, search, switch novels with persistence, and toggle panels', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const errors = watchErrors(page);
+  await stubFirebase(page);
+  await page.route('https://example.com/covers/*', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="188" height="284"/>' }));
+
+  await page.goto('./library/');
+  await expect(page.locator('#library-auth')).toBeHidden();
+  await expect(page.locator('.lib-bar h1')).toHaveText('Library');
+  // Top 推书 / Read switcher is intentionally omitted in v1.
+  await expect(page.locator('.tabs')).toHaveCount(0);
+
+  // Default novel is first novel (潮汐旧约): shows Harbor Ledger, hides Already Finished Book (mine.read=true).
+  await expect(page.locator('.lib-card')).toHaveCount(1);
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  await expect(page.getByText('Already Finished Book')).toHaveCount(0);
+
+  // Non-https links are stripped; https link remains.
+  const links = page.locator('.lib-card .links a');
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveText('Amazon');
+  await expect(links.first()).toHaveAttribute('href', 'https://example.com/harbor-ledger');
+
+  // Switch novel to 全部小说 -> shows both unread books, still hides read book, and persists in localStorage.
+  await page.selectOption('#novel', '全部小说');
+  await expect(page.locator('.lib-card')).toHaveCount(2);
+  await expect(page.evaluate(() => localStorage.getItem('library-novel'))).resolves.toBe('全部小说');
+
+  await page.reload();
+  await expect(page.locator('#novel')).toHaveValue('全部小说');
+  await expect(page.locator('.lib-card')).toHaveCount(2);
+
+  // Filter by 书架 = 类型文学 -> only Iron Foundry.
+  await page.locator('#f input[data-k="书架"][value="类型文学"]').check();
+  await expect(page.locator('.lib-card')).toHaveCount(1);
+  await expect(page.locator('.lib-card h2')).toHaveText(['Iron Foundry']);
+  await page.locator('#f input[data-k="书架"][value="类型文学"]').uncheck();
+  await expect(page.locator('.lib-card')).toHaveCount(2);
+
+  // Search by author.
+  await page.fill('#lib-search', 'Clara');
+  await expect(page.locator('.lib-card')).toHaveCount(1);
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  await page.fill('#lib-search', '');
+  await expect(page.locator('.lib-card')).toHaveCount(2);
+
+  // Expand and collapse detail panel; verify escaped HTML content does not execute or inject elements.
+  const harborCard = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Harbor Ledger' }) });
+  await harborCard.locator('.tog').click();
+  const panel = page.locator('.panel');
+  await expect(panel).toBeVisible();
+  await expect(harborCard.locator('.tog')).toHaveText('收起');
+  await expect(panel).toContainText('GPT 分项评分');
+  await expect(panel).toContainText('Reference Novel（读过）');
+  await expect(panel).toContainText('HTML <script>test</script>');
+  await expect(panel).toContainText('Escaped <img src=x onerror=alert(1)> text.');
+  await expect(panel.locator('script')).toHaveCount(0);
+  await expect(panel.locator('img')).toHaveCount(0);
+  await expect(panel.locator('a')).toHaveAttribute('href', 'https://chatgpt.com/c/chat-sample-1');
+
+  await harborCard.locator('.tog').click();
+  await expect(panel).toHaveCount(0);
+  await expect(harborCard.locator('.tog')).toHaveText('展开');
+  expect(errors).toEqual([]);
+});

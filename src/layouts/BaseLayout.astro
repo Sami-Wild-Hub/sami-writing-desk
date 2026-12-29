@@ -11,6 +11,7 @@ const { title, description, pageClass = '' } = Astro.props;
     <meta name="description" content={description} />
     <meta name="theme-color" content="#f6f3ec" />
     <title>{title}</title>
+    <slot name="head" />
   </head>
   <body class={pageClass}>
     <a class="skip-link" href="#main-content">跳到主要内容</a>

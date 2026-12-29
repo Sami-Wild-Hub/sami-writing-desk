@@ -1,0 +1,131 @@
+// Pure HTML renderers and filter definitions for the /library/ recommendation cards.
+import { esc } from '../archive/ui.ts';
+import { safeHttps, type LibraryBook, type LibraryRatings } from './schema.ts';
+
+export const CATEGORIES: Record<string, string> = {
+  Literary: '#24508a',
+  类型文学: '#98342f',
+  Nonfiction: '#2f6b4a',
+};
+
+const REGION_GROUP: Record<string, string> = {
+  香港: '香港与中国',
+  中国内地: '香港与中国',
+  英国: '英国',
+  伦敦: '英国',
+  美国: '美国',
+  纽约: '美国',
+};
+
+export interface FilterGroup {
+  key: string;
+  get: (book: LibraryBook) => string[];
+  order: string[];
+}
+
+export const FILTERS: FilterGroup[] = [
+  { key: '书架', get: (b) => [b.category], order: Object.keys(CATEGORIES) },
+  {
+    key: '故事年代',
+    get: (b) => b.era ?? [],
+    order: ['1914 年以前', '1914–1939', '二战时期', '战后至 1960 年代', '1970 年代以后'],
+  },
+  {
+    key: '故事地点',
+    get: (b) => [...new Set((b.tags?.地区 ?? []).map((x) => REGION_GROUP[x] || '其他地区'))],
+    order: ['东南亚', '香港与中国', '英国', '美国', '欧洲大陆', '其他地区'],
+  },
+  {
+    key: '题材',
+    get: (b) => b.tags?.题材 ?? [],
+    order: [
+      '金融与银行', '航运与商行', '家业与继承', '婚姻与旧情', '社交与名誉',
+      '旧案与身世', '职场与制度', '战争与离散', '犯罪与黑帮', '幻想', '回忆录',
+    ],
+  },
+];
+
+const STAR_PATH = 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z';
+
+const starRow = (fill: string) =>
+  `<svg viewBox="0 0 120 24" fill="${fill}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">` +
+  `${[0, 1, 2, 3, 4].map((i) => `<path transform="translate(${i * 24})" d="${STAR_PATH}"/>`).join('')}</svg>`;
+
+const paragraphs = (items: string[]) =>
+  items.map((x) => `<p${/[\u4e00-\u9fff]/.test(x) ? '' : ' lang="en"'}>${esc(x)}</p>`).join('');
+
+const clampPct = (value: number) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+
+export const categoryColor = (category: string) => CATEGORIES[category] ?? '#24508a';
+
+export function hasPanel(book: LibraryBook): boolean {
+  return Boolean(book.blurb?.length || book.ratings || book.more?.length || book.chats?.length);
+}
+
+function renderStars(score: number | null): string {
+  const valid = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(5, score)) : 0;
+  const label = valid ? `${valid} 星` : '未填';
+  return `<span class="stars" role="img" aria-label="推荐度 ${esc(label)}">${starRow('none')}<i style="width:${valid * 20}%">${starRow('currentColor')}</i></span>`;
+}
+
+function renderRatings(ratings: LibraryRatings | null | undefined, title: string): string {
+  if (!ratings || !Array.isArray(ratings.items) || !ratings.items.length) return '';
+  const scale = Number.isFinite(ratings.scale) && ratings.scale > 0 ? ratings.scale : 10;
+  const key = ratings.compare
+    ? `<div class="key"><span><i></i>${esc(title)}</span><span><u></u>${esc(ratings.compare)}（读过）</span></div>`
+    : '';
+  const rows = ratings.items.map(([label, value, ref]) => {
+    const valPct = clampPct((Number(value) / scale) * 100);
+    const refMark = ref == null ? '' : `<u style="left:${clampPct((Number(ref) / scale) * 100)}%"></u>`;
+    return `<dt>${esc(label)}</dt><dd class="track"><i style="width:${valPct}%"></i>${refMark}</dd><dd>${esc(value)}</dd><dd class="ref">${ref == null ? '' : esc(ref)}</dd>`;
+  }).join('');
+  return `<section class="rate"><h3>GPT 分项评分<small>满分 ${esc(scale)}${ratings.estimated ? '，GPT 估计' : ''}</small></h3>${key}<dl>${rows}</dl></section>`;
+}
+
+export function renderCard(book: LibraryBook, index: number): string {
+  const coverUrl = safeHttps(book.cover);
+  const coverHtml = coverUrl
+    ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面">`
+    : '<div class="cov cov-empty" aria-hidden="true"></div>';
+  const awardsHtml = book.awards?.length
+    ? `<ul class="aw">${book.awards.map(([kind, text]) => `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('')}</ul>`
+    : '';
+  const tagsHtml = Object.values(book.tags ?? {}).flat().map((t) => `<span>${esc(t)}</span>`).join('');
+  const linksHtml = Object.entries(book.links ?? {})
+    .map(([label, raw]) => [label, safeHttps(raw)] as const)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
+    .join('');
+  const genderLabel = book.gender === '♀' ? '女作者' : '男作者';
+  return `<article class="lib-card" style="--t:${categoryColor(book.category)}">` +
+    `${coverHtml}` +
+    `<div class="head"><div class="cat">${esc(book.category)}${renderStars(book.recommend)}</div>` +
+    `<h2 lang="en">${esc(book.title)}</h2>` +
+    `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}</div></div>` +
+    `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
+    `${hasPanel(book) ? `<button type="button" class="tog" data-i="${index}" aria-expanded="false">展开</button>` : ''}</div>` +
+    `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
+}
+
+export function renderPanelInner(book: LibraryBook): string {
+  const blurbHtml = book.blurb?.length ? `<h3>简介</h3><div lang="en" class="full">${paragraphs(book.blurb)}</div>` : '';
+  const moreHtml = (book.more ?? []).map(([heading, body]) => `<h3>${esc(heading)}</h3>${paragraphs(body)}`).join('');
+  const chatsHtml = book.chats?.length
+    ? `<h3>原聊天</h3><p>${book.chats.map(([title, id]) => `<a href="https://chatgpt.com/c/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`).join('、')}</p>`
+    : '';
+  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div>`;
+}
+
+export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook) => boolean): string {
+  return FILTERS.map(({ key, get, order }) => {
+    const items = order
+      .map((value) => [value, books.filter((b) => inNovel(b) && get(b).includes(value)).length] as const)
+      .filter(([, count]) => count > 0)
+      .map(([value, count]) => {
+        const swatch = CATEGORIES[value] ? `<span class="sw" style="background:${CATEGORIES[value]}"></span>` : '';
+        return `<label><input type="checkbox" data-k="${esc(key)}" value="${esc(value)}">${swatch}${esc(value)}<span class="n">${count}</span></label>`;
+      })
+      .join('');
+    return `<fieldset><legend>${esc(key)}</legend>${items}</fieldset>`;
+  }).join('');
+}
