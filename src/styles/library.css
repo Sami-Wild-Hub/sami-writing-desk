@@ -255,6 +255,7 @@ body.library-page {
 .library-page .cols h3 { font-size: 18px; margin: 22px 0 4px; break-after: avoid; }
 .library-page .cols h3:first-child { margin-top: 0; }
 .library-page .cols p { margin: 0 0 10px; }
+.library-page :is(.why, .cols) p { white-space: pre-line; }
 .library-page .cols .full { font: 400 17px/1.6 Literata, Georgia, serif; }
 .library-page .cols a { color: inherit; text-underline-offset: 3px; }
 
