@@ -119,6 +119,8 @@ def _validate_book_details(book: dict, errors: list[str]) -> None:
         for m in more
     ):
         errors.append("more must be a list of [heading, paragraphs]")
+    elif any(" | " in text for _, paragraphs in more for text in paragraphs):
+        errors.append("more contains a bare table row; write it as 列名：值；列名：值")
     links = book.get("links")
     if not isinstance(links, dict) or any(
         not isinstance(k, str) or not k.strip() or not isinstance(v, str) or not v.startswith("https://")
