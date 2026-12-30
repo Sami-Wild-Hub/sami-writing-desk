@@ -78,6 +78,9 @@ def validate_book(book: object, source: str) -> list[str]:
     year = book.get("year")
     if not isinstance(year, int) or isinstance(year, bool):
         errors.append("year must be an integer")
+    pages = book.get("pages")
+    if pages is not None and (not isinstance(pages, int) or isinstance(pages, bool) or pages <= 0):
+        errors.append("pages must be a positive integer")
     if book.get("category") not in CATEGORIES:
         errors.append(f"category must be one of {sorted(CATEGORIES)}")
     if not _is_str_list(book.get("novels")):

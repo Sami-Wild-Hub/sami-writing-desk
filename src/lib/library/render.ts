@@ -42,6 +42,11 @@ export const FILTERS: FilterGroup[] = [
   },
 ];
 
+export const LENGTHS = ['短 · 300 页以内', '中 · 300–499 页', '长 · 500 页以上'];
+
+/** Index into LENGTHS for a page count. */
+export const lengthOf = (pages: number) => (pages < 300 ? 0 : pages < 500 ? 1 : 2);
+
 const STAR_PATH = 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z';
 
 const starRow = (fill: string) =>
