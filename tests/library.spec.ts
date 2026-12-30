@@ -2,12 +2,13 @@
 import { expect, test } from '@playwright/test';
 import { stubFirebase, watchErrors } from './stub.ts';
 
-test('home page links to /library/ as 推书 alongside 写作书单', async ({ page }) => {
+test('home page links to /library/ as 推书, and the retired 写作书单 page is gone', async ({ page }) => {
   await page.goto('./');
   const libLink = page.locator('#lib-open');
   await expect(libLink).toHaveText('推书');
   await expect(libLink).toHaveAttribute('href', /\/library\/$/);
-  await expect(page.locator('#rl-open')).toHaveText('写作书单');
+  await expect(page.getByText('写作书单')).toHaveCount(0);
+  expect((await page.request.get('./reading-list/')).status()).toBe(404);
 });
 
 test('signed out and pending visitors cannot see any library books', async ({ page }) => {
