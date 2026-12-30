@@ -116,8 +116,8 @@ export function renderPanelInner(book: LibraryBook): string {
   return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div><button type="button" class="shut">收起</button>`;
 }
 
-export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook) => boolean): string {
-  return FILTERS.map(({ key, get, order }) => {
+export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook) => boolean, groups = FILTERS): string {
+  return groups.map(({ key, get, order }) => {
     const items = order
       .map((value) => [value, books.filter((b) => inNovel(b) && get(b).includes(value)).length] as const)
       .filter(([, count]) => count > 0)
