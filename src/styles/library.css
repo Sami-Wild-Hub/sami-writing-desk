@@ -7,13 +7,19 @@ body.library-page {
   --lib-soft: #566770;
   --lib-line: #cdd6d9;
   --lib-mark: #ffd34d;
-  --lib-star: #c98a00;
+  --lib-star: #76591f;
   margin: 0;
   min-height: 100vh;
   background: var(--lib-page);
   color: var(--lib-ink);
   font: 400 16px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
+
+/* Shelf looks: --t is the ink (text, links, rating bars), --tint the pale ground, --art the motif. */
+.library-page :is(.lib-card, .panel, .sw) { --t: #1f2d45; --tint: #cfd8e3; --art: none; }
+.library-page [data-cat="Literary"] { --art: url("./library-art/literary.svg"); }
+.library-page [data-cat="类型文学"] { --t: #4a2029; --tint: #dad0cc; --art: url("./library-art/genre.svg"); }
+.library-page [data-cat="Nonfiction"] { --t: #22382c; --tint: #d2dbd0; --art: url("./library-art/nonfiction.svg"); }
 
 .library-page .lib-state {
   max-width: 480px;
@@ -89,7 +95,7 @@ body.library-page {
 .library-page .lib-ftab { display: none; }
 .library-page .lib-filters fieldset { border: 0; padding: 0; margin: 0 0 22px; }
 .library-page .lib-filters fieldset:not(:has(label)) { display: none; }
-.library-page .lib-filters .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.library-page .lib-filters .sw { box-sizing: border-box; width: 16px; height: 16px; border: 2px solid var(--t); border-radius: 4px; background: var(--tint); flex: none; }
 .library-page .lib-filters legend { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
 .library-page .lib-filters label { display: flex; align-items: center; gap: 9px; padding: 4px 0; cursor: pointer; }
 .library-page .lib-filters label input { width: 17px; height: 17px; margin: 0; accent-color: var(--lib-ink); }
@@ -110,7 +116,7 @@ body.library-page {
   display: grid;
   grid-template: "cov head" auto "cov body" auto "side body" 1fr / 236px 1fr;
 }
-.library-page .lib-card::before { content: ""; background: var(--t); grid-area: 1 / 1 / 2 / -1; }
+.library-page .lib-card::before { content: ""; background: var(--tint) var(--art) no-repeat right top / auto 100%; grid-area: 1 / 1 / 2 / -1; }
 .library-page .lib-card .cov {
   grid-area: cov;
   width: 188px;
@@ -118,15 +124,14 @@ body.library-page {
   object-fit: cover;
   border-radius: 4px;
   margin: 24px 24px 0;
-  box-shadow: 0 6px 18px #0007;
+  box-shadow: 0 6px 18px rgb(20 35 43 / .28);
   z-index: 1;
 }
 .library-page .lib-card .cov-empty { background: #d3dbde; }
 .library-page .lib-card .head {
   grid-area: head;
   z-index: 1;
-  color: #fff;
-  --lib-star: #ffd34d;
+  color: var(--t);
   padding: 18px 26px 20px 0;
   min-height: 158px;
 }
@@ -339,7 +344,13 @@ body.library-page {
   .library-page .lib-card .lib-side { padding: 34px 18px 14px; gap: 12px; }
   .library-page .links { display: flex; flex-wrap: wrap; }
   .library-page .lib-card .head { padding: 14px 16px 14px 0; min-height: 0; }
+  /* The text sits right on the motif here, so half of the ground is laid back over it. */
+  .library-page .lib-card::before {
+    background: linear-gradient(color-mix(in srgb, var(--tint) 55%, transparent) 0 0), var(--tint) var(--art) no-repeat right top / auto 100%;
+  }
   .library-page .lib-card .cat { font-size: 16px; margin-bottom: 8px; }
+  .library-page .lib-card .stars,
+  .library-page .lib-card .stars svg { width: 90px; height: 18px; }
   .library-page .lib-card .cov { width: 104px; height: 156px; margin: 16px 16px -20px; }
   .library-page .lib-card .head h2 { font-size: 24px; }
   .library-page .lib-card .body { padding: 0 18px 18px; }

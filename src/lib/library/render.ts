@@ -2,11 +2,8 @@
 import { esc } from '../archive/ui.ts';
 import { safeHttps, type LibraryBook, type LibraryRatings } from './schema.ts';
 
-export const CATEGORIES: Record<string, string> = {
-  Literary: '#24508a',
-  类型文学: '#98342f',
-  Nonfiction: '#2f6b4a',
-};
+// Each shelf's ink, tint and motif live in library.css under [data-cat].
+export const CATEGORIES = ['Literary', '类型文学', 'Nonfiction'];
 
 const REGION_GROUP: Record<string, string> = {
   香港: '香港与中国',
@@ -24,7 +21,7 @@ export interface FilterGroup {
 }
 
 export const FILTERS: FilterGroup[] = [
-  { key: '书架', get: (b) => [b.category], order: Object.keys(CATEGORIES) },
+  { key: '书架', get: (b) => [b.category], order: CATEGORIES },
   {
     key: '故事年代',
     get: (b) => b.era ?? [],
@@ -55,8 +52,6 @@ const paragraphs = (items: string[]) =>
   items.map((x) => `<p${/[\u4e00-\u9fff]/.test(x) ? '' : ' lang="en"'}>${esc(x)}</p>`).join('');
 
 const clampPct = (value: number) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-
-export const categoryColor = (category: string) => CATEGORIES[category] ?? '#24508a';
 
 export function hasPanel(book: LibraryBook): boolean {
   return Boolean(book.blurb?.length || book.ratings || book.more?.length || book.chats?.length);
@@ -102,7 +97,7 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
     .join('');
   const genderLabel = book.gender === '♀' ? '女作者' : '男作者';
-  return `<article class="lib-card" style="--t:${categoryColor(book.category)}">` +
+  return `<article class="lib-card" data-cat="${esc(book.category)}">` +
     `${coverHtml}` +
     `<div class="head"><div class="cat">${esc(book.category)}${renderStars(book.recommend)}</div>` +
     `<h2 lang="en">${esc(book.title)}</h2>` +
@@ -127,7 +122,7 @@ export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook)
       .map((value) => [value, books.filter((b) => inNovel(b) && get(b).includes(value)).length] as const)
       .filter(([, count]) => count > 0)
       .map(([value, count]) => {
-        const swatch = CATEGORIES[value] ? `<span class="sw" style="background:${CATEGORIES[value]}"></span>` : '';
+        const swatch = CATEGORIES.includes(value) ? `<span class="sw" data-cat="${esc(value)}"></span>` : '';
         return `<label><input type="checkbox" data-k="${esc(key)}" value="${esc(value)}">${swatch}${esc(value)}<span class="n">${count}</span></label>`;
       })
       .join('');

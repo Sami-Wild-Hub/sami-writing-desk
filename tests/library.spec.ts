@@ -72,6 +72,14 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await expect(page.locator('.lib-card')).toHaveCount(2);
 
   // Expand and collapse detail panel; verify escaped HTML content does not execute or inject elements.
+  // Each shelf has its own ground and motif.
+  const heads = await page.locator('.lib-card').evaluateAll((cards) => cards.map((card) => {
+    const { backgroundColor, backgroundImage } = getComputedStyle(card, '::before');
+    return `${backgroundColor} ${backgroundImage}`;
+  }));
+  expect(new Set(heads).size).toBe(2);
+  for (const head of heads) expect(head).toContain('url(');
+
   const harborCard = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Harbor Ledger' }) });
   await harborCard.locator('.tog').click();
   const panel = page.locator('.panel');

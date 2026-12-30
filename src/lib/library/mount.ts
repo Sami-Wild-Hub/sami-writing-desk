@@ -10,7 +10,7 @@ import {
 import { mountGate } from '../archive/gate.ts';
 import { esc } from '../archive/ui.ts';
 import { parseLibraryPayload, type LibraryBook } from './schema.ts';
-import { categoryColor, FILTERS, renderCard, renderFilters, renderPanelInner } from './render.ts';
+import { FILTERS, renderCard, renderFilters, renderPanelInner } from './render.ts';
 
 const ALL_NOVELS = '全部小说';
 const NOVEL_KEY = 'library-novel';
@@ -107,7 +107,7 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf
     const book = books[index];
     const panel = document.createElement('section');
     panel.className = 'panel';
-    panel.style.setProperty('--t', categoryColor(book.category));
+    panel.dataset.cat = book.category;
     panel.setAttribute('aria-label', book.title);
     panel.innerHTML = renderPanelInner(book);
     placePanel(panel, toggle.closest<HTMLElement>('.lib-card')!);
