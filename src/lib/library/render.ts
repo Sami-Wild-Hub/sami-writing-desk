@@ -82,14 +82,19 @@ function renderRatings(ratings: LibraryRatings | null | undefined, title: string
   return `<section class="rate"><h3>GPT 分项评分<small>满分 ${esc(scale)}${ratings.estimated ? '，GPT 估计' : ''}</small></h3>${key}<dl>${rows}</dl></section>`;
 }
 
-export function renderCard(book: LibraryBook, index: number): string {
+export function renderCard(book: LibraryBook, index: number, stats?: [number, number]): string {
   const coverUrl = safeHttps(book.cover);
   const coverHtml = coverUrl
     ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面">`
     : '<div class="cov cov-empty" aria-hidden="true"></div>';
-  const awardsHtml = book.awards?.length
-    ? `<ul class="aw">${book.awards.map(([kind, text]) => `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('')}</ul>`
+  const url = safeHttps(book.links?.Goodreads);
+  const goodreads = stats && url
+    ? `<li><span>Goodreads</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
+      `<strong>${stats[0].toFixed(2)}</strong> / 5 · ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
     : '';
+  const awards = (book.awards ?? []).map(([kind, text]) =>
+    `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('');
+  const awardsHtml = goodreads || awards ? `<ul class="aw">${goodreads}${awards}</ul>` : '';
   const tagsHtml = Object.values(book.tags ?? {}).flat().map((t) => `<span>${esc(t)}</span>`).join('');
   const linksHtml = Object.entries(book.links ?? {})
     .map(([label, raw]) => [label, safeHttps(raw)] as const)
