@@ -14,7 +14,46 @@ import { categoryColor, FILTERS, renderCard, renderFilters, renderPanelInner } f
 const ALL_NOVELS = '全部小说';
 const NOVEL_KEY = 'library-novel';
 
-function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
+type Shelf = { priority: string[]; pairs: Record<string, string[]> };
+
+// The public bundle must not contain private character names. This snapshot is
+// sealed with the shared source chat UUID from the household-only book cards.
+// Prefer explicit pair tags when the private publisher provides them.
+async function readShelf(books: LibraryBook[]): Promise<Shelf> {
+  const empty: Shelf = { priority: [], pairs: {} };
+  const ids = new Set(books.filter(b => ['The Partners', 'Old Sins', 'Tanamera',
+    'Rich Man, Poor Man', 'The Rich Are Different'].includes(b.title))
+    .flatMap(b => (b.chats ?? []).map(c => c[1])));
+  if (!ids.size || !globalThis.crypto?.subtle) return empty;
+  const bytes = Uint8Array.from(atob('cuuY2snjHKqFSsOoLUzB5aA5Oyv2z12cjboRz84nrTzpzRWWCNwjYzwDU2S2dXRYNdH04+Eli0/2UkuXh1ZipKs5SqI+tFM7M2DtBwnm7lpq6IvJBp399wElzsQWj4ORsu0Lj7GPvre+ipGTgt3YTgUUC+Z+2QRVO534goIOa2LPSBxrT+k3SJHOdeZroYhv7WpHh7FvjMtNW+/Vg5vLHKRjyoY679v9gJ7AYbCMZ+CPCrPVvp5VgWrRGmo+LREKv0vSF4zOiCpjLs/Re1fGU2oFZtgL9fH+GWzR3k9aW1bT5CeaQ5+3MGwRv3FQvAWIPNYamP0YVnJbvs/ovgglY9P5UkPdjIYCI0bC/cLkv1NlinDuGGp61nenyJelC8y/mSN/bIukmWz5sqTgLoACx5+J1dR4HazBQ5Gtty4Pmk+MAjjEE87Y4DyprHMiiwd8HwSz582FnvuwasK06fjJIEEMzxYqkwcbqXA+k5ccKOHZhYzLl/mNJ2pEvq2W+B7eRYvipINMuZ/iaKgwktK0yZk7eSlivWgisthO1h5c+/BvVVkyasyj25b0dvf5SLJ70gH0qKpLeE9U9O31xLhZGorZ85h9FTWaaWLe5WvXZ3DLKtND13/rB31ozIbaB4nq+1mUdvHbbx+JdmmWWNfH47Z9kdRmfsdTGXWV2TxVK8z5lxtpukdX8qA+XX/TMZAlJwkpZzFGEm0N2cwOT8uaj+Q25og87J3JyyNK5iVzQTu4MHz9aboT4BMXchyTEaBDBNB4bMPwbI2sKkwVqU5ADznf7+A0/79ODx+lxt8/WbqxTWkT+8mvGD+69YIlkK24C6hKvSvLTK1ppOSb19B17JLtZz0vDnrYrzCludKYf4sGtZdy3FadxBB0yRVoBv+g3GCkAbxOvSaLqIF521XM2XZqb0GyX56em84pcWYvh5uE97IFKDzYW1bvIigFGkaBEBl/Sg8tvRxJ+9bghbMuAsw/6xFe7MckDZHLqmQIuf+Fgd8LEU+J3AI5hUvU7tKLHwAHMX6kqb6zA6dU3n0saW3bPkrgLRw6L6z7K21gcqazH7FBPST+wThION/fuwt/tfLq5HMZcmf65JJY1GJftjFEtksTRmlqmsJjyPWBXxEtDi7IXOTCY1tKV8i1HVc4TzTzUbS9OuGO6n5rEXKIUMGm/l93JHFF9Z9mmRtnW27uNqZZN21aN4w+sv3KhOvcgGqR19ZRcVjrEyziZnT/UIi/YgFwKpjQTNh9uyF6pVlh6D6pa6F0XWv5s91xLqJ5+AwE9ILpjen8iiZNeANKTR8DcV14fYbv6ob2Z7BzR1GQxxZ+jxcMzpmHEc43lSqPlOiO0mqOFEbTxaMXfkRoJg4Rwugq6y/jEk3IGdBjiHcpVWQnXto6VJzpR0hWIhdDEVEMZKo+r4tQgtFd1lsLIOlYr2jZgyjztWbVhYLjGc5n8Ud9Hl8SblCbgMIDHWBYJXnqgpZzzgCjyjnrSRK6c83JqoYcwq0iGzb3UHvVExVHw7p//sJx5DUXTsKnOtiOrDUQRGPpIz169eMrHSvk9iTdkGjNQikHVl4kDQkoXTzEl/DgRLkyRCtmh9Q/OX6813UgNcdSEtK1+MhurC7OxV1btkI='), c => c.charCodeAt(0));
+  for (const id of ids) {
+    try {
+      const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+      const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+      const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+      return JSON.parse(new TextDecoder().decode(data));
+    } catch { /* Other discussions may also be linked to these books. */ }
+  }
+  return empty;
+}
+
+function shelfFilters(books: LibraryBook[], shelf: Shelf) {
+  const get = (b: LibraryBook) => b.tags?.人物关系 ??
+    Object.keys(shelf.pairs).filter(pair => shelf.pairs[pair].includes(b.title));
+  const order = [...new Set([...Object.keys(shelf.pairs), ...books.flatMap(get)])];
+  return [FILTERS[0], { key: '人物关系', get, order }, ...FILTERS.slice(1)];
+}
+
+function compareBooks(a: LibraryBook, b: LibraryBook, priority: string[]) {
+  const position = (book: LibraryBook) => {
+    const index = priority.indexOf(book.title);
+    return index < 0 ? priority.length : index;
+  };
+  return position(a) - position(b) || (b.recommend ?? -1) - (a.recommend ?? -1);
+}
+
+function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf) {
+  const groups = shelfFilters(books, shelf);
   root.innerHTML = `<div class="lib-page"><header class="lib-bar"><h1>Library</h1>` +
     `<select id="novel" aria-label="为哪本小说找书"></select>` +
     `<input type="search" id="lib-search" placeholder="书名、作者" aria-label="搜索书名、作者"></header>` +
@@ -89,13 +128,19 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
       .filter(([book]) => inNovel(book) &&
         `${book.title}${book.author}`.toLowerCase().includes(query) &&
         Object.entries(active).every(([k, vals]) => {
-          const group = FILTERS.find((f) => f.key === k);
+          const group = groups.find((f) => f.key === k);
           return group ? vals.some((v) => group.get(book).includes(v)) : true;
         }));
+    matched.sort(([a], [b]) => compareBooks(a, b, shelf.priority));
     grid.innerHTML = matched.map(([book, index]) => renderCard(book, index)).join('') || '<p class="lib-empty">没有符合的书</p>';
   };
 
-  const syncFilters = () => { filtersEl.innerHTML = renderFilters(books, inNovel); };
+  const syncFilters = () => {
+    const showPairs = novelSelect.value === ALL_NOVELS ||
+      books.some(b => inNovel(b) && shelf.priority.includes(b.title)) ||
+      books.some(b => inNovel(b) && b.tags?.人物关系?.length);
+    filtersEl.innerHTML = renderFilters(books, inNovel, showPairs ? groups : FILTERS);
+  };
   syncFilters();
   draw();
 
@@ -165,7 +210,9 @@ export function mountLibrary(config: Partial<FirebaseConfig>) {
       if (loadedUid !== uid) return;
       const all = parseLibraryPayload(snap.val());
       const unread = all.filter((book) => !book.mine?.read);
-      cleanupView = renderLibraryView(appRoot, unread);
+      const shelf = await readShelf(all);
+      if (loadedUid !== uid) return;
+      cleanupView = renderLibraryView(appRoot, unread, shelf);
     } catch (error) {
       if (loadedUid !== uid) return;
       const message = error instanceof Error ? error.message : String(error);
