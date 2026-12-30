@@ -48,26 +48,32 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
     });
   };
 
-  const showPanel = (index: number, scroll: boolean) => {
+  // Puts the panel under its card's row. A panel already in place stays in the DOM: phones fire
+  // resize whenever the address bar hides, and re-inserting it would drop the scroll position.
+  const placePanel = (panel: HTMLElement, cardEl: HTMLElement) => {
+    const cards = [...grid.querySelectorAll<HTMLElement>('.lib-card')];
+    const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    const at = cards.indexOf(cardEl);
+    const rowEnd = cards[Math.min(cards.length - 1, at - (at % cols) + cols - 1)];
+    if (rowEnd.nextElementSibling !== panel) rowEnd.after(panel);
+    panel.style.setProperty('--x', `${cardEl.offsetLeft - panel.offsetLeft + cardEl.offsetWidth / 2}px`);
+  };
+
+  const showPanel = (index: number) => {
     shut();
     openIndex = index;
-    const cards = [...grid.querySelectorAll<HTMLElement>('.lib-card')];
     const toggle = grid.querySelector<HTMLButtonElement>(`.tog[data-i="${index}"]`);
     if (!toggle) { openIndex = null; return; }
     const book = books[index];
-    const cardEl = toggle.closest<HTMLElement>('.lib-card')!;
-    const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-    const at = cards.indexOf(cardEl);
     const panel = document.createElement('section');
     panel.className = 'panel';
     panel.style.setProperty('--t', categoryColor(book.category));
     panel.setAttribute('aria-label', book.title);
     panel.innerHTML = renderPanelInner(book);
-    cards[Math.min(cards.length - 1, at - (at % cols) + cols - 1)].after(panel);
-    panel.style.setProperty('--x', `${cardEl.offsetLeft - panel.offsetLeft + cardEl.offsetWidth / 2}px`);
+    placePanel(panel, toggle.closest<HTMLElement>('.lib-card')!);
     toggle.textContent = '收起';
     toggle.setAttribute('aria-expanded', 'true');
-    if (scroll) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
 
   const draw = () => {
@@ -121,9 +127,13 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[]) {
     if (!toggle) return;
     const idx = Number(toggle.dataset.i);
     if (openIndex === idx) { openIndex = null; shut(); }
-    else showPanel(idx, true);
+    else showPanel(idx);
   });
-  const onResize = () => { if (openIndex !== null) showPanel(openIndex, false); };
+  const onResize = () => {
+    const panel = grid.querySelector<HTMLElement>('.panel');
+    const cardEl = grid.querySelector(`.tog[data-i="${openIndex}"]`)?.closest<HTMLElement>('.lib-card');
+    if (panel && cardEl) placePanel(panel, cardEl);
+  };
   window.addEventListener('resize', onResize);
   return () => window.removeEventListener('resize', onResize);
 }

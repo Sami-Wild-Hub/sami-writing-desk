@@ -2,10 +2,10 @@
 import { expect, test } from '@playwright/test';
 import { stubFirebase, watchErrors } from './stub.ts';
 
-test('home page links to /library/ alongside 写作书单', async ({ page }) => {
+test('home page links to /library/ as 推书 alongside 写作书单', async ({ page }) => {
   await page.goto('./');
   const libLink = page.locator('#lib-open');
-  await expect(libLink).toHaveText('Library');
+  await expect(libLink).toHaveText('推书');
   await expect(libLink).toHaveAttribute('href', /\/library\/$/);
   await expect(page.locator('#rl-open')).toHaveText('写作书单');
 });
@@ -107,4 +107,21 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await page.mouse.click(370, 400);
   await expect(shelf).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('on a phone an open panel keeps its scroll position when the address bar resizes the window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await stubFirebase(page);
+  await page.goto('./library/');
+  await page.locator('.lib-card .tog').first().click();
+  await expect(page.locator('.panel')).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector('.panel')!.setAttribute('data-kept', '');
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+  });
+  const before = await page.evaluate(() => window.scrollY);
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.waitForTimeout(300);
+  await expect(page.locator('.panel[data-kept]')).toHaveCount(1);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(before - 1);
 });
