@@ -1,4 +1,5 @@
 // Mounts the /library/ page: household auth gate, RTDB fetch, filtering, search, and detail panel.
+import { connectFolio, savedInFolio } from './folio.ts';
 import { get, ref } from 'firebase/database';
 import {
   FirebaseHouseholdSession,
@@ -52,7 +53,7 @@ function compareBooks(a: LibraryBook, b: LibraryBook, priority: string[]) {
   return position(a) - position(b) || (b.recommend ?? -1) - (a.recommend ?? -1);
 }
 
-function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf) {
+function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf, uid: string) {
   const groups = shelfFilters(books, shelf);
   root.innerHTML = `<div class="lib-page"><header class="lib-bar"><h1>Library</h1>` +
     `<select id="novel" aria-label="为哪本小说找书"></select>` +
@@ -76,7 +77,7 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf
   try { saved = localStorage.getItem(NOVEL_KEY); } catch { /* ignore storage restrictions */ }
   novelSelect.value = saved === ALL_NOVELS || (saved && names.includes(saved)) ? saved : options[0];
 
-  const inNovel = (b: LibraryBook) => novelSelect.value === ALL_NOVELS || (b.novels ?? []).includes(novelSelect.value);
+  const inNovel = (b: LibraryBook) => !b.mine?.read && (novelSelect.value === ALL_NOVELS || (b.novels ?? []).includes(novelSelect.value));
   let openIndex: number | null = null;
 
   const shut = () => {
@@ -183,7 +184,14 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf
     if (panel && cardEl) placePanel(panel, cardEl);
   };
   window.addEventListener('resize', onResize);
-  return () => window.removeEventListener('resize', onResize);
+  const disconnect = connectFolio(grid, books, uid, () => {
+    openIndex = null;
+    const selected = new Set([...filtersEl.querySelectorAll<HTMLInputElement>(':checked')].map(i => i.value));
+    syncFilters();
+    filtersEl.querySelectorAll<HTMLInputElement>('input').forEach(i => { i.checked = selected.has(i.value); });
+    draw();
+  });
+  return () => { disconnect(); window.removeEventListener('resize', onResize); };
 }
 
 export function mountLibrary(config: Partial<FirebaseConfig>) {
@@ -212,10 +220,10 @@ export function mountLibrary(config: Partial<FirebaseConfig>) {
       const snap = await get(ref(session.database, `households/${config.householdId}/library`));
       if (loadedUid !== uid) return;
       const all = parseLibraryPayload(snap.val());
-      const unread = all.filter((book) => !book.mine?.read);
+      const unread = all.filter((book) => !book.mine?.read && !savedInFolio(uid, book));
       const shelf = await readShelf(all);
       if (loadedUid !== uid) return;
-      cleanupView = renderLibraryView(appRoot, unread, shelf);
+      cleanupView = renderLibraryView(appRoot, unread, shelf, uid);
     } catch (error) {
       if (loadedUid !== uid) return;
       const message = error instanceof Error ? error.message : String(error);
