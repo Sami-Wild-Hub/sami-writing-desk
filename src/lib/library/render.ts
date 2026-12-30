@@ -90,7 +90,7 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
   const url = safeHttps(book.links?.Goodreads);
   const goodreads = stats && url
     ? `<li><span>Goodreads</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
-      `<strong>${stats[0].toFixed(2)}</strong> / 5 · ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
+      `<strong>${stats[0].toFixed(2)}</strong> ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
     : '';
   const awards = (book.awards ?? []).map(([kind, text]) =>
     `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('');
