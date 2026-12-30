@@ -109,7 +109,7 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
     `${hasPanel(book) ? `<button type="button" class="tog" data-i="${index}" aria-expanded="false">展开</button>` : ''}</div>` +
-    `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
+    `<div class="lib-side">${safeHttps(book.links?.Goodreads) ? `<button type="button" style="border:1px solid var(--lib-line);border-radius:8px;padding:8px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer;align-self:start" data-read="${index}" title="同步到 Folio 已读书架">读过</button>` : ''}<div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
 }
 
 export function renderPanelInner(book: LibraryBook): string {
