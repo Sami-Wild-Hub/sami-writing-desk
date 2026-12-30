@@ -156,6 +156,7 @@ body.library-page {
   text-wrap: balance;
 }
 .library-page .lib-card .by b { font-weight: 500; margin: 0 14px 0 4px; font-size: 18px; }
+.library-page .lib-card .by .pages { margin-left: 14px; white-space: nowrap; }
 .library-page .stars {
   display: inline-block;
   position: relative;
@@ -349,6 +350,7 @@ body.library-page {
     background: linear-gradient(color-mix(in srgb, var(--tint) 55%, transparent) 0 0), var(--tint) var(--art) no-repeat right top / auto 100%;
   }
   .library-page .lib-card .cat { font-size: 16px; margin-bottom: 8px; }
+  .library-page .lib-card .by .pages { display: block; margin-left: 0; }
   .library-page .lib-card .stars,
   .library-page .lib-card .stars svg { width: 90px; height: 18px; }
   .library-page .lib-card .cov { width: 104px; height: 156px; margin: 16px 16px -20px; }

@@ -12,7 +12,7 @@ export interface LibraryBook {
   author: string;
   gender: '♂' | '♀' | string;
   year: number;
-  /** Page count of a common English edition; optional. */
+  /** Median page count over the English editions; optional. */
   pages?: number | null;
   category: string;
   novels: string[];

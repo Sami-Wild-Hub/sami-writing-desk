@@ -82,7 +82,7 @@ function renderRatings(ratings: LibraryRatings | null | undefined, title: string
   return `<section class="rate"><h3>GPT 分项评分<small>满分 ${esc(scale)}${ratings.estimated ? '，GPT 估计' : ''}</small></h3>${key}<dl>${rows}</dl></section>`;
 }
 
-export function renderCard(book: LibraryBook, index: number, stats?: [number, number]): string {
+export function renderCard(book: LibraryBook, index: number, stats?: [number, number], pages?: number | null): string {
   const coverUrl = safeHttps(book.cover);
   const coverHtml = coverUrl
     ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面">`
@@ -106,7 +106,7 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     `${coverHtml}` +
     `<div class="head"><div class="cat">${esc(book.category)}${renderStars(book.recommend)}</div>` +
     `<h2 lang="en">${esc(book.title)}</h2>` +
-    `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}</div></div>` +
+    `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
     `${hasPanel(book) ? `<button type="button" class="tog" data-i="${index}" aria-expanded="false">展开</button>` : ''}</div>` +
     `<div class="lib-side">${safeHttps(book.links?.Goodreads) ? `<button type="button" style="border:1px solid var(--lib-line);border-radius:8px;padding:8px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer;align-self:start" data-read="${index}" title="同步到 Folio 已读书架">读过</button>` : ''}<div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;

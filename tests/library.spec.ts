@@ -70,6 +70,7 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await expect(lengths).toHaveCount(2);
   await lengths.nth(0).check();
   await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  await expect(page.locator('.lib-card .by')).toContainText('280 页');
   await lengths.nth(0).uncheck();
   await lengths.nth(1).check();
   await expect(page.locator('.lib-card h2')).toHaveText(['Iron Foundry']);
