@@ -113,13 +113,13 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     .filter((entry): entry is [string, string] => Boolean(entry[1]))
     .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
     .join('');
-  const genderLabel = book.gender === '♀' ? '女作者' : '男作者';
+  const genderHtml = book.gender ? `<b aria-label="${book.gender === '♀' ? '女作者' : '男作者'}">${esc(book.gender)}</b>` : '<b></b>';
   const tick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 8.5l4 4 8-9"/></svg>';
   return `<article class="lib-card" data-i="${index}" data-cat="${esc(book.category)}">` +
     `${coverHtml}` +
     `<div class="head"><div class="cat">${shelfLine(book)}</div>` +
     `<h2 lang="en">${esc(book.title)}</h2>` +
-    `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
+    `<div class="by">${esc(book.author)}${genderHtml}${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
     `<div class="acts">${hasPanel(book) ? '<button type="button" class="tog" aria-expanded="false">展开</button>' : ''}` +
     `<button type="button" class="done" aria-pressed="false">${tick}<span>读完了</span></button></div></div>` +

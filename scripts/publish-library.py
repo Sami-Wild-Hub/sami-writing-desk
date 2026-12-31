@@ -16,7 +16,7 @@ from pathlib import Path
 from library_db import HOUSEHOLD, household_node
 
 CATEGORIES = {"Literary", "类型文学", "Nonfiction"}
-GENDERS = {"♂", "♀"}
+GENDERS = {"♂", "♀", ""}
 AWARD_KINDS = {"获奖", "短名单", "长名单", "提名"}
 ERAS = {"1914 年以前", "1914–1939", "二战时期", "战后至 1960 年代", "1970 年代以后"}
 TAG_KEYS = ("年代", "地区", "题材")
@@ -76,7 +76,7 @@ def validate_book(book: object, source: str) -> list[str]:
     if not isinstance(book.get("author"), str) or not book["author"].strip():
         errors.append("author must be a non-empty string")
     if book.get("gender") not in GENDERS:
-        errors.append("gender must be ♂ or ♀")
+        errors.append("gender must be ♂, ♀ or empty")
     year = book.get("year")
     if not isinstance(year, int) or isinstance(year, bool):
         errors.append("year must be an integer")
