@@ -68,7 +68,7 @@ function compareBooks(a: LibraryBook, b: LibraryBook, priority: string[]) {
 
 function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf, uid: string) {
   const groups = shelfFilters(books, shelf);
-  root.innerHTML = `<div class="lib-page"><header class="lib-bar"><h1>Library</h1>` +
+  root.innerHTML = `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h1>` +
     `<select id="novel" aria-label="为哪本小说找书"></select>` +
     `<input type="search" id="lib-search" placeholder="书名、作者" aria-label="搜索书名、作者"></header>` +
     `<button type="button" class="lib-ftab" aria-controls="f" aria-expanded="false">筛选<b></b></button>` +
@@ -148,7 +148,7 @@ function renderLibraryView(root: HTMLElement, books: LibraryBook[], shelf: Shelf
     matched.sort(([a], [b]) => compareBooks(a, b, shelf.priority));
     grid.innerHTML = matched.map(([book, index]) => {
       const id = goodreadsId(book);
-      return renderCard(book, index, id ? shelf.stats?.[id] : undefined, pagesOf(book, shelf));
+      return renderCard(book, index, book.goodreads ?? (id ? shelf.stats?.[id] : undefined), pagesOf(book, shelf));
     }).join('') || '<p class="lib-empty">没有符合的书</p>';
   };
 

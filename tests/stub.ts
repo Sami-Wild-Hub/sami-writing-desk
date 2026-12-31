@@ -130,6 +130,7 @@ const librarySampleBooks = [
     gender: '♂',
     year: 2019,
     pages: 500,
+    goodreads: [4.1, 53210],
     category: '类型文学',
     novels: ['灰铁之城'],
     recommend: 3.5,

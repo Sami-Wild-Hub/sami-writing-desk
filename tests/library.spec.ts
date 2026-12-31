@@ -2,10 +2,10 @@
 import { expect, test } from '@playwright/test';
 import { stubFirebase, watchErrors } from './stub.ts';
 
-test('home page links to /library/ as 推书, and the retired 写作书单 page is gone', async ({ page }) => {
+test('home page links to /library/ as 阿毛书屋, and the retired 写作书单 page is gone', async ({ page }) => {
   await page.goto('./');
   const libLink = page.locator('#lib-open');
-  await expect(libLink).toHaveText('推书');
+  await expect(libLink).toHaveText('阿毛书屋');
   await expect(libLink).toHaveAttribute('href', /\/library\/$/);
   await expect(page.getByText('写作书单')).toHaveCount(0);
   expect((await page.request.get('./reading-list/')).status()).toBe(404);
@@ -33,7 +33,7 @@ test('signed-in member can filter, search, switch novels with persistence, and t
 
   await page.goto('./library/');
   await expect(page.locator('#library-auth')).toBeHidden();
-  await expect(page.locator('.lib-bar h1')).toHaveText('Library');
+  await expect(page.locator('.lib-bar h1')).toHaveText('阿毛书屋');
   // Top 推书 / Read switcher is intentionally omitted in v1.
   await expect(page.locator('.tabs')).toHaveCount(0);
 
@@ -74,6 +74,7 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await lengths.nth(0).uncheck();
   await lengths.nth(1).check();
   await expect(page.locator('.lib-card h2')).toHaveText(['Iron Foundry']);
+  await expect(page.locator('.lib-card .aw')).toContainText('4.10 53,210 人评分');
   await lengths.nth(1).uncheck();
   await expect(page.locator('.lib-card')).toHaveCount(2);
 

@@ -81,6 +81,12 @@ def validate_book(book: object, source: str) -> list[str]:
     pages = book.get("pages")
     if pages is not None and (not isinstance(pages, int) or isinstance(pages, bool) or pages <= 0):
         errors.append("pages must be a positive integer")
+    goodreads = book.get("goodreads")
+    if goodreads is not None and not (
+        isinstance(goodreads, list) and len(goodreads) == 2 and _is_num(goodreads[0]) and 0 < goodreads[0] <= 5
+        and isinstance(goodreads[1], int) and not isinstance(goodreads[1], bool) and goodreads[1] > 0
+    ):
+        errors.append("goodreads must be [average, rating count]")
     if book.get("category") not in CATEGORIES:
         errors.append(f"category must be one of {sorted(CATEGORIES)}")
     if not _is_str_list(book.get("novels")):

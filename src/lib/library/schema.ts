@@ -14,6 +14,8 @@ export interface LibraryBook {
   year: number;
   /** Median page count over the English editions; optional. */
   pages?: number | null;
+  /** Goodreads average and rating count when the book was added; optional. */
+  goodreads?: [number, number] | null;
   category: string;
   novels: string[];
   recommend: number | null;
