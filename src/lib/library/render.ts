@@ -14,13 +14,13 @@ const REGION_GROUP: Record<string, string> = {
   纽约: '美国',
 };
 
-export interface FilterGroup {
+export interface FilterGroup<T> {
   key: string;
-  get: (book: LibraryBook) => string[];
+  get: (item: T) => string[];
   order: string[];
 }
 
-export const FILTERS: FilterGroup[] = [
+export const FILTERS: FilterGroup<LibraryBook>[] = [
   { key: '书架', get: (b) => [b.category], order: CATEGORIES },
   {
     key: '故事年代',
@@ -50,11 +50,20 @@ export const lengthOf = (pages: number) => (pages < 300 ? 0 : pages < 500 ? 1 : 
 const STAR_PATH = 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z';
 
 const starRow = (fill: string) =>
-  `<svg viewBox="0 0 120 24" fill="${fill}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">` +
+  `<svg viewBox="0 0 120 24" fill="${fill}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">` +
   `${[0, 1, 2, 3, 4].map((i) => `<path transform="translate(${i * 24})" d="${STAR_PATH}"/>`).join('')}</svg>`;
 
-const paragraphs = (items: string[]) =>
-  items.map((x) => `<p${/[\u4e00-\u9fff]/.test(x) ? '' : ' lang="en"'}>${esc(x)}</p>`).join('');
+/** Width of the filled layer in percent; a star's shape covers 2.6 to 21.4 of its 24 units. */
+export const starWidth = (score: number | null | undefined) =>
+  (score ? (Math.ceil(score) - 1) * 20 + (2.6 + 18.8 * (score % 1 || 1)) / 1.2 : 0);
+
+export const starFill = (score: number | null | undefined) =>
+  `${starRow('none')}<i style="width:${starWidth(score)}%">${starRow('currentColor')}</i>`;
+
+/** Text without Chinese characters is set in the English face. */
+export const langOf = (text: string) => (/[\u4e00-\u9fff]/.test(text) ? '' : ' lang="en"');
+
+export const paragraphs = (items: string[]) => items.map((x) => `<p${langOf(x)}>${esc(x)}</p>`).join('');
 
 const clampPct = (value: number) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
 
@@ -65,7 +74,7 @@ export function hasPanel(book: LibraryBook): boolean {
 function renderStars(score: number | null): string {
   const valid = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(5, score)) : 0;
   const label = valid ? `${valid} 星` : '未填';
-  return `<span class="stars" role="img" aria-label="推荐度 ${esc(label)}">${starRow('none')}<i style="width:${valid * 20}%">${starRow('currentColor')}</i></span>`;
+  return `<span class="stars" role="img" aria-label="推荐度 ${esc(label)}">${starFill(valid)}</span>`;
 }
 
 function renderRatings(ratings: LibraryRatings | null | undefined, title: string): string {
@@ -81,6 +90,9 @@ function renderRatings(ratings: LibraryRatings | null | undefined, title: string
   }).join('');
   return `<section class="rate"><h3>GPT 分项评分<small>满分 ${esc(scale)}${ratings.estimated ? '，GPT 估计' : ''}</small></h3>${key}<dl>${rows}</dl></section>`;
 }
+
+/** The card's first line: its shelf and how strongly it is recommended. */
+export const shelfLine = (book: LibraryBook) => `${esc(book.category)}${renderStars(book.recommend)}`;
 
 export function renderCard(book: LibraryBook, index: number, stats?: [number, number], pages?: number | null): string {
   const coverUrl = safeHttps(book.cover);
@@ -102,14 +114,16 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
     .join('');
   const genderLabel = book.gender === '♀' ? '女作者' : '男作者';
-  return `<article class="lib-card" data-cat="${esc(book.category)}">` +
+  const tick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 8.5l4 4 8-9"/></svg>';
+  return `<article class="lib-card" data-i="${index}" data-cat="${esc(book.category)}">` +
     `${coverHtml}` +
-    `<div class="head"><div class="cat">${esc(book.category)}${renderStars(book.recommend)}</div>` +
+    `<div class="head"><div class="cat">${shelfLine(book)}</div>` +
     `<h2 lang="en">${esc(book.title)}</h2>` +
     `<div class="by">${esc(book.author)}<b aria-label="${genderLabel}">${esc(book.gender)}</b>${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
-    `${hasPanel(book) ? `<button type="button" class="tog" data-i="${index}" aria-expanded="false">展开</button>` : ''}</div>` +
-    `<div class="lib-side">${safeHttps(book.links?.Goodreads) ? `<button type="button" style="border:1px solid var(--lib-line);border-radius:8px;padding:8px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer;align-self:start" data-read="${index}" title="同步到 Folio 已读书架">读过</button>` : ''}<div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
+    `<div class="acts">${hasPanel(book) ? '<button type="button" class="tog" aria-expanded="false">展开</button>' : ''}` +
+    `<button type="button" class="done" aria-pressed="false">${tick}<span>读完了</span></button></div></div>` +
+    `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
 }
 
 export function renderPanelInner(book: LibraryBook): string {
@@ -121,16 +135,16 @@ export function renderPanelInner(book: LibraryBook): string {
   return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div><button type="button" class="shut">收起</button>`;
 }
 
-export function renderFilters(books: LibraryBook[], inNovel: (book: LibraryBook) => boolean, groups = FILTERS): string {
+export function renderFilters<T>(items: T[], groups: FilterGroup<T>[]): string {
   return groups.map(({ key, get, order }) => {
-    const items = order
-      .map((value) => [value, books.filter((b) => inNovel(b) && get(b).includes(value)).length] as const)
+    const options = order
+      .map((value) => [value, items.filter((item) => get(item).includes(value)).length] as const)
       .filter(([, count]) => count > 0)
       .map(([value, count]) => {
         const swatch = CATEGORIES.includes(value) ? `<span class="sw" data-cat="${esc(value)}"></span>` : '';
         return `<label><input type="checkbox" data-k="${esc(key)}" value="${esc(value)}">${swatch}${esc(value)}<span class="n">${count}</span></label>`;
       })
       .join('');
-    return `<fieldset><legend>${esc(key)}</legend>${items}</fieldset>`;
+    return `<fieldset><legend>${esc(key)}</legend>${options}</fieldset>`;
   }).join('');
 }

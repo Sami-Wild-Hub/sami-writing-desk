@@ -1,0 +1,96 @@
+// The opened block of a read book: finishing date, half-star rating and review, next to the original recommendation.
+import { esc } from '../archive/ui.ts';
+import { hasPanel, paragraphs, renderPanelInner, starFill, starWidth } from './render.ts';
+import type { ReadFields, SaveState } from './readStore.ts';
+import type { LibraryBook, ReadRecord } from './schema.ts';
+
+const TYPING_PAUSE = 800;
+const SCORES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+const STATE_TEXT: Record<SaveState, string> = { saving: '正在保存…', saved: '已保存', failed: '没存上' };
+
+export interface EditorOptions {
+  record: ReadRecord;
+  /** The recommended book, shown beside the review. */
+  book?: LibraryBook;
+  save(fields: ReadFields, delay?: number): void;
+  /** Sends what is still waiting for a typing pause. */
+  flush(): void;
+}
+
+export interface Editor { element: HTMLElement; showState(state: SaveState): void }
+
+const recommendation = (book: LibraryBook) =>
+  `<div class="old"><h4>当初的推荐${book.recommend ? `<small>推荐度 ${book.recommend} 星</small>` : ''}</h4>` +
+  `<div class="why">${paragraphs(book.reason ?? [])}</div>` +
+  `${hasPanel(book) ? '<button type="button" class="tog whole" aria-expanded="false">看全部推荐内容</button>' : ''}</div>` +
+  `<div class="all" hidden>${renderPanelInner(book)}</div>`;
+
+// A score of 1 takes the whole first star, since nothing below 1 can be given.
+const scoreInput = (score: number, current: number | undefined) =>
+  `<input type="radio" name="mine" value="${score}" aria-label="${score} 星"${score === current ? ' checked' : ''} ` +
+  `style="left:${score === 1 ? 0 : score * 20 - 10}%${score === 1 ? ';width:20%' : ''}">`;
+
+function markup(record: ReadRecord, book: LibraryBook | undefined): string {
+  return `<div class="who"><h3 lang="en">${esc(record.title)}</h3><p>${esc(record.author)}</p>` +
+    `${record.series ? `<p class="ser" lang="en">${esc(record.series)}</p>` : ''}` +
+    `<label>读完日期<input type="date" value="${esc(record.date)}"></label></div>` +
+    `<div class="my"><fieldset class="give"><legend class="lab">我的评分</legend><div>` +
+    `<div class="big">${starFill(record.rating)}${SCORES.map((score) => scoreInput(score, record.rating)).join('')}</div>` +
+    `<output></output><button type="button" class="txt clr">清除</button></div></fieldset>` +
+    `<label class="lab" for="rv">我的评价</label><textarea id="rv" maxlength="50000" placeholder="想写就写几句">${esc(record.review)}</textarea></div>` +
+    `${book ? recommendation(book) : ''}` +
+    `<div class="end"><button type="button" class="fin">收起</button><span class="save" role="status"></span>` +
+    `${record.rec ? '<button type="button" class="txt back">还没读完，放回推书</button>' : ''}</div>`;
+}
+
+export function createEditor({ record, book, save, flush }: EditorOptions): Editor {
+  const element = document.createElement('section');
+  element.className = `panel ed${book ? '' : ' slim'}`;
+  element.setAttribute('aria-label', record.title);
+  element.innerHTML = markup(record, book);
+  const part = <T extends HTMLElement>(selector: string) => element.querySelector<T>(selector)!;
+  const big = part('.big');
+  const output = part('output');
+  const clear = part<HTMLButtonElement>('.clr');
+  let rating = record.rating;
+
+  const showScore = (score: number | undefined) => {
+    part('.big > i').style.width = `${starWidth(score)}%`;
+    output.textContent = score ? String(score) : '没打分';
+    output.className = score ? '' : 'no';
+    clear.hidden = !rating;
+  };
+  const rate = (score: number | undefined) => {
+    rating = score;
+    showScore(score);
+    save({ rating: score ?? null });
+  };
+  showScore(rating);
+
+  big.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse' && event.target instanceof HTMLInputElement) showScore(Number(event.target.value));
+  });
+  big.addEventListener('pointerleave', () => showScore(rating));
+  clear.addEventListener('click', () => {
+    big.querySelectorAll('input').forEach((input) => { input.checked = false; });
+    rate(undefined);
+  });
+  element.addEventListener('input', (event) => {
+    event.stopPropagation();
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement;
+    if (field.type === 'radio') rate(Number(field.value));
+    else if (field.type !== 'date') save({ review: field.value.trim() ? field.value : null }, TYPING_PAUSE);
+    // A half-typed date reads as empty or as year 0002; neither is what she means.
+    else if (!field.validity.badInput && /^((19|20)\d\d-.*)?$/.test(field.value)) save({ date: field.value || null });
+  });
+  part('textarea').addEventListener('blur', flush);
+
+  return {
+    element,
+    showState(state) {
+      const status = part('.save');
+      status.textContent = STATE_TEXT[state];
+      status.dataset.state = state;
+    },
+  };
+}

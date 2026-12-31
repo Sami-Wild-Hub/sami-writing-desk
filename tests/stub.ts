@@ -104,6 +104,7 @@ async function canonicalOutline() {
 
 const librarySampleBooks = [
   {
+    slug: 'harbor-ledger',
     title: 'Harbor Ledger',
     author: 'Clara Venn',
     gender: '♀',
@@ -122,9 +123,9 @@ const librarySampleBooks = [
     more: [['写作切口', ['重点看第 3 章的晚宴交锋。']], ['HTML <script>test</script>', ['Escaped <img src=x onerror=alert(1)> text.']]],
     links: { Amazon: 'https://example.com/harbor-ledger', BadHttp: 'http://example.com/insecure', BadJs: 'javascript:alert(1)' },
     chats: [['Sample Chat', 'chat-sample-1']],
-    mine: { read: false, rating: null, review: '' },
   },
   {
+    slug: 'iron-foundry',
     title: 'Iron Foundry',
     author: 'Martin Hale',
     gender: '♂',
@@ -143,9 +144,9 @@ const librarySampleBooks = [
     more: [['节奏拆解', ['开场三章就亮出全部利害关系。']]],
     links: { Goodreads: 'https://example.com/iron-foundry' },
     chats: [],
-    mine: { read: false, rating: null, review: '' },
   },
   {
+    slug: 'already-finished-book',
     title: 'Already Finished Book',
     author: 'Nora Reed',
     gender: '♀',
@@ -162,9 +163,14 @@ const librarySampleBooks = [
     more: [['备注', ['已读样本。']]],
     links: { Amazon: 'https://example.com/already-finished' },
     chats: [],
-    mine: { read: true, rating: 5, review: '' },
   },
 ];
+
+const libraryReadSample = {
+  'already-finished-book': { title: 'Already Finished Book', author: 'Nora Reed', rating: 4.25, date: '2025-03-08', review: '最后一章 <b>最好</b>。', rec: 'already-finished-book' },
+  'goodreads-1000001': { title: 'Lantern Season: A Novel (Tidewater, #2)', author: 'Ida Marsh', series: 'Tidewater #2', goodreads: '1000001', rating: 3, date: '2024-11-02' },
+  'goodreads-1000002': { title: 'Quiet Freight', author: 'Owen Pell', goodreads: '1000002', cover: 'javascript:alert(1)', date: '2024-02-20' },
+};
 
 async function database({ canonical = false } = {}) {
   const first = env.NOVEL_STUB_DB ? JSON.parse(await readFile(env.NOVEL_STUB_DB, 'utf8')) as Tree : stubBook('Maritime Story', fixture('Ann·Bo'));
@@ -202,7 +208,7 @@ async function database({ canonical = false } = {}) {
     scope: (book.manifest as Tree).scope,
     version: book.version, imageVersion: book.imageVersion,
   }]));
-  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync, library: { books: JSON.stringify(librarySampleBooks), updatedAt: '2026-12-29T00:00:00Z' } } } } as Tree;
+  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync, library: { books: JSON.stringify(librarySampleBooks), updatedAt: '2026-12-29T00:00:00Z' }, libraryRead: structuredClone(libraryReadSample) } } } as Tree;
 }
 
 /** Stubs Firebase for `page`; returns the database paths the page reads, with `server(path,
@@ -222,6 +228,10 @@ export async function stubFirebase(page: Page, { signedIn = true, canonical = fa
   const listens = new Map<{ send(data: unknown): void }, Set<string>>();
   let holdWrite = false;
   let acknowledge: (() => void) | undefined;
+  let denied = false;
+  let offline = false;
+  const sockets = new Set<{ close(): unknown }>();
+  const waiting: (() => void)[] = [];
   const at = (path: string) => path.split('/').filter(Boolean).reduce<unknown>((node, key) => (node as Tree | null)?.[key] ?? null, db);
   const put = (path: string, value: unknown) => {
     const keys = path.split('/').filter(Boolean);
@@ -250,8 +260,10 @@ export async function stubFirebase(page: Page, { signedIn = true, canonical = fa
     const paths = new Set<string>();
     const socket = { send };
     listens.set(socket, paths);
-    ws.onClose(() => listens.delete(socket));
-    ws.send(JSON.stringify({ t: 'c', d: { t: 'h', d: { ts: Date.now(), v: '5', h: new URL(ws.url()).host, s: 'stub-session' } } }));
+    sockets.add(ws);
+    ws.onClose(() => { listens.delete(socket); sockets.delete(ws); });
+    const greet = () => ws.send(JSON.stringify({ t: 'c', d: { t: 'h', d: { ts: Date.now(), v: '5', h: new URL(ws.url()).host, s: 'stub-session' } } }));
+    if (offline) waiting.push(greet); else greet();
     let remaining = 0; let chunks: string[] = [];
     ws.onMessage((message) => {
       let text = String(message);
@@ -262,6 +274,7 @@ export async function stubFirebase(page: Page, { signedIn = true, canonical = fa
       if (frame?.t !== 'd' || !frame.d) return;
       const { r, a, b } = frame.d;
       if (b.p) reads.push(b.p);
+      if (denied && (a === 'p' || a === 'm')) { send({ r, b: { s: 'permission_denied', d: 'Permission denied' } }); return; }
       // Writes (set, update, remove) change the tree, so they survive a reload in the same test;
       // like the real server, listeners hear the new data before the write is acknowledged.
       if (a === 'p') server(b.p!, b.d);
@@ -286,6 +299,10 @@ export async function stubFirebase(page: Page, { signedIn = true, canonical = fa
     server, at, holdWrites: () => { hold = true; }, releaseWrites: () => { hold = false; receipts.splice(0).forEach(send => send()); },
     holdReads: (part: string, exact = false) => { heldRead = part; exactRead = exact; },
     releaseReads: () => { heldRead = ''; readReceipts.splice(0).forEach(send => send()); },
+    denyWrites: (on: boolean) => { denied = on; },
+    // Drops the connection; until it is back the server accepts sockets but stays silent, as on a dead line.
+    goOffline: () => { offline = true; listens.clear(); sockets.forEach((ws) => ws.close()); sockets.clear(); },
+    goOnline: () => { offline = false; waiting.splice(0).forEach((greet) => greet()); },
     holdNextWrite: () => { holdWrite = true; },
     releaseWrite: () => { if (!acknowledge) throw Error('No write awaiting confirmation'); acknowledge(); acknowledge = undefined; },
   });

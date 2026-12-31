@@ -1,0 +1,363 @@
+// The page behind the gate: 推书 and 已读 lists with search and filters, the opened block, and the save status.
+// Reads and writes: localStorage library-novel.
+import { esc } from '../archive/ui.ts';
+import { createEditor, type Editor } from './editor.ts';
+import { renderCard, renderFilters, renderPanelInner, shelfLine, type FilterGroup } from './render.ts';
+import type { ReadStore } from './readStore.ts';
+import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
+import { safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
+
+const NOVEL_KEY = 'library-novel';
+const ALL_NOVELS = '全部小说';
+
+const SHELL = `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h1>` +
+  `<nav class="lib-tabs" aria-label="推书和已读"><a href="#">推书<b></b></a><a href="#read">已读<b></b></a></nav>` +
+  `<select id="novel" aria-label="为哪本小说找书"></select>` +
+  `<select id="lib-sort" aria-label="已读怎么排"><option value="time">最近读完的在前</option><option value="score">分数高的在前</option></select>` +
+  `<input type="search" id="lib-search" placeholder="书名、作者" aria-label="搜索书名、作者"></header>` +
+  `<button type="button" class="lib-ftab" aria-controls="f" aria-expanded="false">筛选<b></b></button>` +
+  `<aside class="lib-filters" id="f"></aside><section class="lib-list"></section></div>` +
+  `<div class="lib-unsaved" role="alert" hidden><span></span><button type="button">重试</button></div>`;
+
+/** `card` is the recommendation or tile the block belongs to: a book index, or a record id on the read page. */
+interface Opened { kind: 'info' | 'mine'; card: string; panel: HTMLElement; recordId?: string; editor?: Editor }
+
+const plain = (text: string) => text.toLowerCase().replace(/’/g, "'");
+
+const today = () => {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+};
+
+export class LibraryView {
+  private readonly el: <T extends HTMLElement>(selector: string) => T;
+  private readonly page: HTMLElement;
+  private readonly novel: HTMLSelectElement;
+  private readonly sort: HTMLSelectElement;
+  private readonly search: HTMLInputElement;
+  private readonly filters: HTMLElement;
+  private readonly list: HTMLElement;
+  private readonly groups: FilterGroup<LibraryBook>[];
+  private readonly listeners = new AbortController();
+  private opened: Opened | null = null;
+  private listWidth = 0;
+
+  constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore) {
+    root.innerHTML = SHELL;
+    this.el = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+    this.page = this.el('.lib-page');
+    this.novel = this.el('#novel');
+    this.sort = this.el('#lib-sort');
+    this.search = this.el('#lib-search');
+    this.filters = this.el('#f');
+    this.list = this.el('.lib-list');
+    this.groups = shelfFilters(books, shelf);
+    this.fillNovels();
+    this.listen();
+    store.onState = (id, state) => {
+      if (this.opened?.recordId === id) this.opened.editor?.showState(state);
+      this.showUnsaved();
+    };
+    this.showUnsaved();
+    this.showPage();
+  }
+
+  dispose() { this.listeners.abort(); }
+
+  private get onReadPage() { return location.hash === '#read'; }
+
+  private recordOf(book: LibraryBook): ReadEntry | undefined {
+    return [...this.store.records].find(([, record]) => record.rec === book.slug);
+  }
+
+  private get unread() { return this.books.filter((book) => !this.recordOf(book)); }
+
+  private readonly inNovel = (book: LibraryBook) =>
+    this.novel.value === ALL_NOVELS || (book.novels ?? []).includes(this.novel.value);
+
+  private fillNovels() {
+    const names = [...new Set(this.books.flatMap((book) => book.novels ?? [])), ALL_NOVELS];
+    this.novel.innerHTML = names
+      .map((name) => `<option value="${esc(name)}">${name === ALL_NOVELS ? name : `《${esc(name)}》`}</option>`).join('');
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(NOVEL_KEY); } catch { /* ignore storage restrictions */ }
+    this.novel.value = saved && names.includes(saved) ? saved : names[0];
+  }
+
+  private listen() {
+    const { signal } = this.listeners;
+    this.page.addEventListener('input', (event) => {
+      if (event.target === this.novel) {
+        try { localStorage.setItem(NOVEL_KEY, this.novel.value); } catch { /* ignore */ }
+        this.drawFilters();
+      }
+      this.draw();
+    });
+    // Phone only: the left-edge tab slides the filters in; tapping the backdrop (the page itself) closes them.
+    this.page.addEventListener('click', (event) => {
+      const tab = this.el('.lib-ftab');
+      const onTab = tab.contains(event.target as Node);
+      if (!onTab && event.target !== this.page) return;
+      const open = onTab && !this.page.classList.contains('filters-open');
+      this.page.classList.toggle('filters-open', open);
+      tab.setAttribute('aria-expanded', String(open));
+    });
+    this.list.addEventListener('click', (event) => this.onListClick(event.target as Element));
+    // Covers wider than a common book keep their own ratio, so no lettering is cut off.
+    this.list.addEventListener('load', ({ target }) => {
+      if (!(target instanceof HTMLImageElement) || !target.matches('.rcov')) return;
+      const ratio = target.naturalWidth / target.naturalHeight;
+      if (ratio > 0.68) target.style.aspectRatio = String(ratio);
+    }, true);
+    this.list.addEventListener('error', ({ target }) => {
+      if (!(target instanceof HTMLImageElement) || !target.matches('.rcov')) return;
+      const record = this.store.records.get(target.closest<HTMLElement>('.rd')!.dataset.id!);
+      if (record) target.outerHTML = blankCover(record);
+    }, true);
+    const retry = this.el<HTMLButtonElement>('.lib-unsaved button');
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      retry.textContent = '正在重试…';
+      this.store.retry();
+    });
+    window.addEventListener('hashchange', () => this.showPage(), { signal });
+    window.addEventListener('resize', () => this.replace(), { signal });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.isComposing && this.opened) this.close(true);
+    }, { signal });
+  }
+
+  private onListClick(target: Element) {
+    if (target.closest('.fin, .shut')) return this.close(true);
+    if (target.closest('.back')) return this.putBack();
+    const whole = target.closest('.whole');
+    if (whole) {
+      const all = this.el('.all');
+      all.hidden = !all.hidden;
+      whole.textContent = all.hidden ? '看全部推荐内容' : '收起推荐内容';
+      whole.setAttribute('aria-expanded', String(!all.hidden));
+      return;
+    }
+    if (target.closest('.op')) return this.toggle('mine', target.closest<HTMLElement>('.rd')!.dataset.id!);
+    const card = target.closest<HTMLElement>('.lib-card');
+    if (!card) return;
+    if (target.closest('.tog')) this.toggle('info', card.dataset.i!);
+    else if (target.closest('.done')) {
+      const book = this.books[Number(card.dataset.i)];
+      if (!this.recordOf(book)) this.finish(book, card);
+      this.toggle('mine', card.dataset.i!);
+    }
+  }
+
+  private finish(book: LibraryBook, card: HTMLElement) {
+    const { slug, title, author } = book;
+    const cover = safeHttps(book.cover);
+    const goodreads = goodreadsId(book);
+    this.store.create(slug, { title, author, date: today(), rec: slug, ...(cover ? { cover } : {}), ...(goodreads ? { goodreads } : {}) });
+    this.dress(card);
+    this.count();
+  }
+
+  private putBack() {
+    const { recordId, card } = this.opened!;
+    const record = this.store.records.get(recordId!);
+    if ((record?.review || record?.rating) && !confirm('放回推书会删掉这本书的评分和评价，确定吗？')) return;
+    this.store.remove(recordId!);
+    this.close(true);
+    if (this.onReadPage) return;
+    this.dress(this.cardOf(card)!);
+    this.drawFilters(true);
+    this.count();
+  }
+
+  /** A finished recommendation turns ink and shows her own stars; it moves to 已读 when the page is next drawn. */
+  private dress(card: HTMLElement) {
+    const book = this.books[Number(card.dataset.i)];
+    const record = this.recordOf(book)?.[1];
+    card.classList.toggle('finished', Boolean(record));
+    card.querySelector('.cat')!.innerHTML = record
+      ? `<span>已读完</span><span class="sc">${scoreHtml(record.rating)}</span>`
+      : shelfLine(book);
+    card.querySelector('.done')!.setAttribute('aria-pressed', String(Boolean(record)));
+    card.querySelector('.done span')!.textContent = record ? '已读完' : '读完了';
+  }
+
+  private showPage() {
+    const [here, other] = this.onReadPage ? ['#read', '#'] : ['#', '#read'];
+    this.el(`.lib-tabs a[href="${here}"]`).setAttribute('aria-current', 'page');
+    this.el(`.lib-tabs a[href="${other}"]`).removeAttribute('aria-current');
+    this.novel.hidden = this.onReadPage;
+    this.sort.hidden = !this.onReadPage;
+    this.search.value = '';
+    this.drop();
+    this.drawFilters();
+    this.draw();
+    window.scrollTo(0, 0);
+  }
+
+  private drawFilters(keep = false) {
+    const keyOf = (input: HTMLInputElement) => `${input.dataset.k}:${input.value}`;
+    const checked = keep ? [...this.filters.querySelectorAll<HTMLInputElement>(':checked')].map(keyOf) : [];
+    if (this.onReadPage) {
+      const records = [...this.store.records.values()];
+      this.filters.innerHTML = renderFilters(records, readFilters(records));
+    } else {
+      const books = this.unread.filter(this.inNovel);
+      const pairs = this.novel.value === ALL_NOVELS ||
+        books.some((book) => this.shelf.priority.includes(book.title) || book.tags?.人物关系?.length);
+      this.filters.innerHTML = renderFilters(books, this.groups.filter((group) => pairs || group.key !== '人物关系'));
+    }
+    this.filters.querySelectorAll('input').forEach((input) => { input.checked = checked.includes(keyOf(input)); });
+  }
+
+  private matcher<T extends LibraryBook | ReadRecord>(groups: FilterGroup<T>[]): (item: T) => boolean {
+    const active: Record<string, string[]> = {};
+    this.filters.querySelectorAll<HTMLInputElement>(':checked').forEach((input) => (active[input.dataset.k!] ??= []).push(input.value));
+    this.el('.lib-ftab b').textContent = String(Object.values(active).flat().length || '');
+    const query = plain(this.search.value.trim());
+    return (item) => plain(`${item.title}${item.author}`).includes(query) &&
+      groups.every(({ key, get }) => !active[key] || active[key].some((value) => get(item).includes(value)));
+  }
+
+  private draw() {
+    this.drop();
+    this.list.className = `lib-list ${this.onReadPage ? 'rd-grid' : 'lib-grid'}`;
+    this.list.setAttribute('aria-label', this.onReadPage ? '已读列表' : '推书列表');
+    this.list.innerHTML = (this.onReadPage ? this.wallHtml() : this.cardsHtml()) || '<p class="lib-empty">没有符合的书</p>';
+    this.count();
+  }
+
+  private wallHtml(): string {
+    const entries = [...this.store.records];
+    const matches = this.matcher(readFilters(entries.map(([, record]) => record)));
+    return renderWall(entries.filter(([, record]) => matches(record)), this.sort.value as ReadSort);
+  }
+
+  private cardsHtml(): string {
+    const matches = this.matcher(this.groups);
+    return this.unread.filter((book) => this.inNovel(book) && matches(book))
+      .sort((a, b) => compareBooks(a, b, this.shelf.priority))
+      .map((book) => {
+        const stats = book.goodreads ?? this.shelf.stats?.[goodreadsId(book) ?? ''];
+        return renderCard(book, this.books.indexOf(book), stats, pagesOf(book, this.shelf));
+      }).join('');
+  }
+
+  private count() {
+    this.el('.lib-tabs a[href="#"] b').textContent = String(this.unread.length);
+    this.el('.lib-tabs a[href="#read"] b').textContent = String(this.store.records.size);
+  }
+
+  private showUnsaved() {
+    const titles = this.store.unsaved();
+    const bar = this.el('.lib-unsaved');
+    bar.hidden = !titles.length;
+    if (!titles.length) return;
+    bar.querySelector('span')!.textContent = `没存上：${titles.join('、')}。改动还留在这台设备上。`;
+    const retry = bar.querySelector('button')!;
+    retry.disabled = false;
+    retry.textContent = '重试';
+  }
+
+  private cardOf(key: string): HTMLElement | null {
+    return this.onReadPage
+      ? this.list.querySelector<HTMLElement>(`.rd[data-id="${CSS.escape(key)}"]`)?.parentElement ?? null
+      : this.list.querySelector<HTMLElement>(`.lib-card[data-i="${key}"]`);
+  }
+
+  private toggle(kind: Opened['kind'], card: string) {
+    const same = this.opened?.kind === kind && this.opened.card === card;
+    if (this.opened) this.close(same);
+    if (same) return;
+    const host = this.cardOf(card);
+    if (!host) return;
+    this.opened = kind === 'info' ? this.infoPanel(card) : this.editorPanel(card);
+    const button = host.querySelector(kind === 'info' ? '.tog' : '.op');
+    button?.setAttribute('aria-expanded', 'true');
+    if (kind === 'info') button!.textContent = '收起';
+    this.place(host);
+    this.opened.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private infoPanel(card: string): Opened {
+    const book = this.books[Number(card)];
+    const panel = document.createElement('section');
+    panel.className = 'panel';
+    panel.dataset.cat = book.category;
+    panel.setAttribute('aria-label', book.title);
+    panel.innerHTML = renderPanelInner(book);
+    return { kind: 'info', card, panel };
+  }
+
+  private editorPanel(card: string): Opened {
+    const [recordId, record] = this.onReadPage
+      ? [card, this.store.records.get(card)!]
+      : this.recordOf(this.books[Number(card)])!;
+    const editor = createEditor({
+      record,
+      // On the recommendation page the card itself is right above.
+      book: this.onReadPage ? this.books.find((book) => book.slug === record.rec) : undefined,
+      save: (fields, delay) => {
+        this.store.edit(recordId, fields, delay);
+        if (!('rating' in fields)) return;
+        const host = this.cardOf(card)!;
+        if (this.onReadPage) host.querySelector('.sc')!.innerHTML = scoreHtml(this.store.records.get(recordId)?.rating);
+        else this.dress(host);
+      },
+      flush: () => this.store.flush(recordId),
+    });
+    return { kind: 'mine', card, panel: editor.element, recordId, editor };
+  }
+
+  /** Removes the opened block without redrawing the list. */
+  private drop() {
+    if (!this.opened) return;
+    const { panel, recordId } = this.opened;
+    this.opened = null;
+    if (recordId) this.store.flush(recordId);
+    panel.remove();
+    this.list.querySelectorAll('[aria-expanded="true"]').forEach((button) => {
+      button.setAttribute('aria-expanded', 'false');
+      if (button.matches('.tog')) button.textContent = '展开';
+    });
+  }
+
+  private close(goBack: boolean) {
+    const { card } = this.opened!;
+    this.drop();
+    if (this.onReadPage) {
+      this.drawFilters(true);
+      this.draw();
+    }
+    if (!goBack) return;
+    const host = this.cardOf(card);
+    host?.scrollIntoView({ block: 'nearest' });
+    host?.querySelector<HTMLElement>('.op')?.focus({ preventScroll: true });
+  }
+
+  /** Puts the opened block under its card's row, with the pointer below the card. */
+  private place(host: HTMLElement) {
+    const { panel } = this.opened!;
+    panel.hidden = true;
+    const row = [...this.list.children].filter((item) => item !== panel && (item as HTMLElement).offsetTop === host.offsetTop);
+    panel.hidden = false;
+    const last = row[row.length - 1];
+    if (last.nextElementSibling !== panel) last.after(panel);
+    this.listWidth = this.list.clientWidth;
+    const cover = host.classList.contains('wide') ? host.offsetWidth / 4 : host.offsetWidth / 2;
+    const middle = host.offsetLeft - this.list.offsetLeft + cover;
+    const left = panel.classList.contains('slim')
+      ? Math.max(0, Math.min(middle - panel.offsetWidth / 2, this.listWidth - panel.offsetWidth))
+      : 0;
+    panel.style.marginLeft = `${left}px`;
+    panel.style.setProperty('--x', `${middle - left}px`);
+  }
+
+  // Phones fire resize whenever the address bar or keyboard moves; touching the block then would
+  // drop the scroll position and the cursor, so only a new width counts.
+  private replace() {
+    const host = this.opened && this.cardOf(this.opened.card);
+    if (host && this.list.clientWidth !== this.listWidth) this.place(host);
+  }
+}

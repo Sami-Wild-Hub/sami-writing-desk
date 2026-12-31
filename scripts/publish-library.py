@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+from library_db import HOUSEHOLD, household_node
 
 CATEGORIES = {"Literary", "类型文学", "Nonfiction"}
 GENDERS = {"♂", "♀"}
@@ -142,15 +144,6 @@ def _validate_book_details(book: dict, errors: list[str]) -> None:
         for c in chats
     ):
         errors.append("chats must be a list of [title, id] pairs")
-    mine = book.get("mine")
-    if not isinstance(mine, dict) or not isinstance(mine.get("read"), bool):
-        errors.append("mine.read must be a boolean")
-    else:
-        rating = mine.get("rating")
-        if rating is not None and not _is_half_star(rating):
-            errors.append("mine.rating must be null or 1..5 in 0.5 steps")
-        if not isinstance(mine.get("review"), str):
-            errors.append("mine.review must be a string")
 
 
 def load_books(books_dir: Path) -> list[dict]:
@@ -165,24 +158,22 @@ def load_books(books_dir: Path) -> list[dict]:
         except json.JSONDecodeError as exc:
             all_errors.append(f"{path.name}: invalid JSON ({exc})")
             continue
-        all_errors.extend(validate_book(data, path.name))
-        books.append(data)
+        # Read records point at a book by its file name, so it has to be a valid RTDB key.
+        if not re.fullmatch(r"[a-z0-9-]{1,100}", path.stem):
+            all_errors.append(f"{path.name}: file name must be lowercase letters, digits and hyphens")
+        errors = validate_book(data, path.name)
+        all_errors.extend(errors)
+        if not errors:
+            books.append({"slug": path.stem, **data})
     if all_errors:
         raise ValueError("\n".join(all_errors))
     return books
 
 
 def publish_books(books: list[dict], household_id: str) -> str:
-    import firebase_admin
-    from firebase_admin import credentials, db
-
-    cred_path = os.environ.get("FAMILYHUB_SYNC_CREDENTIALS", "C:/Users/Chi/secrets/familyhub-sync.json")
-    db_url = os.environ.get("PUBLIC_FIREBASE_DATABASE_URL", "https://family-hub-a9ade-default-rtdb.firebaseio.com")
-    if not firebase_admin._apps:
-        firebase_admin.initialize_app(credentials.Certificate(cred_path), {"databaseURL": db_url})
     updated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     # RTDB drops empty arrays and nulls, so store the validated book list as one JSON string.
-    db.reference(f"households/{household_id}/library").set({
+    household_node(household_id, "library").set({
         "books": json.dumps(books, ensure_ascii=False),
         "updatedAt": updated_at,
     })
@@ -196,7 +187,7 @@ def default_books_dir() -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate and publish story-brook library books to Firebase RTDB.")
     parser.add_argument("--books-dir", type=Path, default=default_books_dir(), help="Directory containing *.json book files")
-    parser.add_argument("--household", default=os.environ.get("PUBLIC_FAMILY_HOUSEHOLD_ID", "family-household"), help="Target household ID")
+    parser.add_argument("--household", default=HOUSEHOLD, help="Target household ID")
     parser.add_argument("--dry-run", action="store_true", help="Validate only; do not write to Firebase")
     args = parser.parse_args(argv)
 
@@ -206,14 +197,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Validation failed:\n{exc}", file=sys.stderr)
         return 1
 
-    unread = sum(1 for b in books if not b["mine"]["read"])
-    read = len(books) - unread
     if args.dry_run:
-        print(f"Dry run OK: {len(books)} books validated ({unread} unread, {read} read) from {args.books_dir}")
+        print(f"Dry run OK: {len(books)} books validated from {args.books_dir}")
         return 0
 
     updated_at = publish_books(books, args.household)
-    print(f"Published {len(books)} books ({unread} unread, {read} read) to households/{args.household}/library at {updated_at}")
+    print(f"Published {len(books)} books to households/{args.household}/library at {updated_at}")
     return 0
 
 

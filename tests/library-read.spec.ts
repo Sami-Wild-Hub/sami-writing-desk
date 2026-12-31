@@ -1,0 +1,161 @@
+// Browser tests for the read records on /library/: the read wall, marking, rating, reviewing, putting back, and save failures.
+import { expect, test, type Page } from '@playwright/test';
+import { stubFirebase, watchErrors } from './stub.ts';
+
+const READ = 'households/novel-stub-house/libraryRead';
+const tile = (page: Page, title: string) => page.locator('.rd', { hasText: title });
+const card = (page: Page, title: string) => page.locator('.lib-card', { hasText: title });
+const localDay = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.route('https://example.com/covers/*', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="188" height="284"/>' }));
+});
+
+test('the read wall groups by year or score, searches and filters', async ({ page }) => {
+  const errors = watchErrors(page);
+  await stubFirebase(page);
+  await page.goto('./library/#read');
+  await expect(page.locator('.rd h3')).toHaveText(['Already Finished Book', 'Lantern Season', 'Quiet Freight']);
+  await expect(page.locator('.rule h2')).toHaveText(['2025 年1 本', '2024 年2 本']);
+  await expect(page.locator('#novel')).toBeHidden();
+  // Imported quarter scores show as they are; a review is text, never markup; only https covers load.
+  await expect(tile(page, 'Already Finished Book').locator('.sc')).toHaveText('4.25');
+  await expect(tile(page, 'Already Finished Book').locator('.say')).toHaveText('最后一章 <b>最好</b>。');
+  await expect(tile(page, 'Quiet Freight').locator('.sc')).toHaveText('没打分');
+  await expect(page.locator('.rd img')).toHaveCount(0);
+
+  await page.selectOption('#lib-sort', 'score');
+  await expect(page.locator('.rule h2')).toHaveText(['4.25 星1 本', '3 星1 本', '没打分1 本']);
+  await page.fill('#lib-search', 'marsh');
+  await expect(page.locator('.rd h3')).toHaveText(['Lantern Season']);
+  await page.fill('#lib-search', '');
+  await page.locator('#f input[data-k="哪年读完"][value="2024 年"]').check();
+  await expect(page.locator('.rd')).toHaveCount(2);
+  await page.locator('#f input[data-k="评分"][value="没打分"]').check();
+  await expect(page.locator('.rd h3')).toHaveText(['Quiet Freight']);
+  expect(errors).toEqual([]);
+});
+
+test('marking a recommendation as read, rating and reviewing it survive a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  const db = await stubFirebase(page);
+  await page.goto('./library/');
+  await card(page, 'Harbor Ledger').locator('.done').click();
+  await expect(card(page, 'Harbor Ledger')).toHaveClass(/finished/);
+  await expect(card(page, 'Harbor Ledger').locator('.cat')).toHaveText('已读完没打分');
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书1', '已读4']);
+  const editor = page.locator('.panel.ed');
+  await expect(editor.locator('.save')).toHaveText('已保存');
+  expect(db.at(`${READ}/harbor-ledger`)).toEqual({
+    title: 'Harbor Ledger', author: 'Clara Venn', date: localDay(), cover: 'https://example.com/covers/harbor-ledger.jpg', rec: 'harbor-ledger',
+  });
+
+  await editor.getByLabel('4.5 星').click();
+  await expect(card(page, 'Harbor Ledger').locator('.cat')).toHaveText('已读完4.5');
+  await editor.locator('textarea').fill('账本那条线很好。\n<i>结尾</i>收得快。');
+  await expect(editor.locator('.save')).toHaveText('已保存');
+  await expect.poll(() => db.at(`${READ}/harbor-ledger`)).toMatchObject({ rating: 4.5, review: '账本那条线很好。\n<i>结尾</i>收得快。' });
+
+  await page.reload();
+  await expect(page.locator('.lib-bar h1')).toBeVisible();
+  await expect(card(page, 'Harbor Ledger')).toHaveCount(0);
+  await page.locator('.lib-tabs a', { hasText: '已读' }).click();
+  await expect(tile(page, 'Harbor Ledger').locator('.sc')).toHaveText('4.5');
+  await expect(tile(page, 'Harbor Ledger').locator('.say')).toHaveText('账本那条线很好。\n<i>结尾</i>收得快。');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('library-read-pending')))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('an existing review can be changed, a score and date cleared, beside the original recommendation', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/#read');
+  await tile(page, 'Already Finished Book').locator('.op').click();
+  const editor = page.locator('.panel.ed');
+  await expect(editor.locator('.old')).toContainText('推荐度 5 星');
+  await editor.locator('.whole').click();
+  await expect(editor.locator('.all')).toContainText('已读样本。');
+  await expect(editor.locator('input:checked')).toHaveCount(0);
+  await editor.locator('textarea').fill('改过的评价');
+  // Closing right after typing must not lose the last words.
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(tile(page, 'Already Finished Book').locator('.say')).toHaveText('改过的评价');
+  await expect.poll(() => db.at(`${READ}/already-finished-book/review`)).toBe('改过的评价');
+  expect(db.at(`${READ}/already-finished-book/rating`)).toBe(4.25);
+
+  await tile(page, 'Already Finished Book').locator('.op').click();
+  await editor.locator('.clr').click();
+  await editor.locator('input[type=date]').fill('');
+  await editor.locator('textarea').fill('');
+  await editor.locator('.fin').click();
+  await expect.poll(() => db.at(`${READ}/already-finished-book`)).toEqual({ title: 'Already Finished Book', author: 'Nora Reed', rec: 'already-finished-book' });
+  await expect(tile(page, 'Already Finished Book').locator('time')).toHaveText('没填日期');
+});
+
+test('a book put back returns to the recommendations; written words need a confirmation', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/');
+  await card(page, 'Harbor Ledger').locator('.done').click();
+  await page.locator('.back').click();
+  await expect(card(page, 'Harbor Ledger')).not.toHaveClass(/finished/);
+  await expect(card(page, 'Harbor Ledger').locator('.done')).toHaveText('读完了');
+  await expect.poll(() => db.at(`${READ}/harbor-ledger`)).toBeNull();
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书2', '已读3']);
+
+  await page.goto('./library/#read');
+  await tile(page, 'Already Finished Book').locator('.op').click();
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.locator('.back').click();
+  await expect(page.locator('.panel.ed')).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('.back').click();
+  await expect(tile(page, 'Already Finished Book')).toHaveCount(0);
+  await page.locator('.lib-tabs a', { hasText: '推书' }).click();
+  await expect(card(page, 'Already Finished Book')).toBeVisible();
+  await page.reload();
+  await expect(card(page, 'Already Finished Book')).toBeVisible();
+});
+
+test('offline edits are reported as unsaved and reach the database once the line is back', async ({ page, context }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/#read');
+  await tile(page, 'Quiet Freight').locator('.op').click();
+  await context.setOffline(true);
+  db.goOffline();
+  await page.locator('.ed textarea').fill('断网时写的');
+  await expect(page.locator('.ed .save')).toHaveText('没存上');
+  await expect(page.locator('.lib-unsaved')).toContainText('没存上：Quiet Freight');
+  expect(db.at(`${READ}/goodreads-1000002/review`)).toBeNull();
+  // The warning stays after the block is closed, and so do the words.
+  await page.locator('.ed .fin').click();
+  await expect(tile(page, 'Quiet Freight').locator('.say')).toHaveText('断网时写的');
+  await expect(page.locator('.lib-unsaved')).toBeVisible();
+
+  await context.setOffline(false);
+  db.goOnline();
+  await expect(page.locator('.lib-unsaved')).toBeHidden({ timeout: 15_000 });
+  expect(db.at(`${READ}/goodreads-1000002/review`)).toBe('断网时写的');
+});
+
+test('a refused write keeps the words through a reload, and a retry saves them', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/#read');
+  await tile(page, 'Quiet Freight').locator('.op').click();
+  db.denyWrites(true);
+  await page.locator('.ed textarea').fill('先别丢');
+  await page.locator('.ed').getByLabel('1 星').click();
+  await expect(page.locator('.ed .save')).toHaveText('没存上');
+  await page.reload();
+  await expect(tile(page, 'Quiet Freight').locator('.say')).toHaveText('先别丢');
+  await expect(page.locator('.lib-unsaved')).toBeVisible();
+  await page.locator('.lib-unsaved button').click();
+  await expect(page.locator('.lib-unsaved button')).toHaveText('重试');
+  db.denyWrites(false);
+  await page.locator('.lib-unsaved button').click();
+  await expect.poll(() => db.at(`${READ}/goodreads-1000002`)).toMatchObject({ review: '先别丢', rating: 1, title: 'Quiet Freight' });
+  await expect(page.locator('.lib-unsaved')).toBeHidden();
+});

@@ -1,4 +1,4 @@
-// Browser tests for /library/: auth gating, unread filtering, search, novel persistence, panels, and XSS safety.
+// Browser tests for the recommendations on /library/: auth gating, unread filtering, search, novel persistence, panels, and XSS safety.
 import { expect, test } from '@playwright/test';
 import { stubFirebase, watchErrors } from './stub.ts';
 
@@ -34,10 +34,9 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await page.goto('./library/');
   await expect(page.locator('#library-auth')).toBeHidden();
   await expect(page.locator('.lib-bar h1')).toHaveText('阿毛书屋');
-  // Top 推书 / Read switcher is intentionally omitted in v1.
-  await expect(page.locator('.tabs')).toHaveCount(0);
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书2', '已读3']);
 
-  // Default novel is first novel (潮汐旧约): shows Harbor Ledger, hides Already Finished Book (mine.read=true).
+  // Default novel is first novel (潮汐旧约): shows Harbor Ledger, hides Already Finished Book (it has a read record).
   await expect(page.locator('.lib-card')).toHaveCount(1);
   await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
   await expect(page.getByText('Already Finished Book')).toHaveCount(0);

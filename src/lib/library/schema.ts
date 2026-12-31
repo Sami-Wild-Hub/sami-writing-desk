@@ -1,4 +1,4 @@
-// Library book schema, HTTPS URL guard, and RTDB payload parser.
+// Library book and read-record schemas, HTTPS URL guard, and RTDB payload parser.
 
 export interface LibraryRatings {
   scale: number;
@@ -8,6 +8,8 @@ export interface LibraryRatings {
 }
 
 export interface LibraryBook {
+  /** File name in story-brook/library/books; read records point at it. */
+  slug: string;
   title: string;
   author: string;
   gender: '♂' | '♀' | string;
@@ -34,11 +36,22 @@ export interface LibraryBook {
   more: [string, string[]][];
   links: Record<string, string>;
   chats: [string, string][];
-  mine?: {
-    read: boolean;
-    rating: number | null;
-    review: string;
-  };
+}
+
+/** One finished book, at households/<householdId>/libraryRead/<id>; an unset field is absent. */
+export interface ReadRecord {
+  title: string;
+  author: string;
+  series?: string;
+  goodreads?: string;
+  cover?: string;
+  /** 1 to 5. The page gives half stars; imported ratings may be 3.75 or 4.25. */
+  rating?: number;
+  /** YYYY-MM-DD */
+  date?: string;
+  review?: string;
+  /** Slug of the recommended book this record finishes. */
+  rec?: string;
 }
 
 export function safeHttps(raw: unknown): string | null {
@@ -56,5 +69,7 @@ export function parseLibraryPayload(raw: unknown): LibraryBook[] {
   const record = raw as { books?: unknown };
   const parsed = typeof record.books === 'string' ? JSON.parse(record.books) : record.books;
   if (!Array.isArray(parsed)) throw new Error('书单数据格式不正确');
-  return parsed.filter((item): item is LibraryBook => Boolean(item && typeof item === 'object'));
+  const books = parsed.filter((item): item is LibraryBook => Boolean(item && typeof item === 'object'));
+  if (books.some((book) => !book.slug)) throw new Error('书单缺少 slug，需要重新发布');
+  return books;
 }

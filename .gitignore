@@ -6,6 +6,8 @@ test-results/
 playwright-report/
 sync/outline/config.json
 sync/outline/*.log
+scripts/*.log
+__pycache__/
 sync/outline/data.git/
 .task-temp/
 test-results/
