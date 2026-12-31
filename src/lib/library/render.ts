@@ -5,14 +5,24 @@ import { safeHttps, type LibraryBook, type LibraryRatings } from './schema.ts';
 // Each shelf's ink, tint and motif live in library.css under [data-cat].
 export const CATEGORIES = ['Literary', '类型文学', 'Nonfiction'];
 
-const REGION_GROUP: Record<string, string> = {
-  香港: '香港与中国',
-  中国内地: '香港与中国',
-  英国: '英国',
-  伦敦: '英国',
-  美国: '美国',
-  纽约: '美国',
+const REGION_PLACES: Record<string, string[]> = {
+  东南亚: ['马来亚', '马来西亚', '槟城', '新加坡', '越南', '泰国', '缅甸', '老挝', '柬埔寨', '菲律宾', '印度尼西亚'],
+  香港与中国: ['香港', '澳门', '中国', '中国内地', '上海', '广州'],
+  英国: ['英国', '伦敦', '苏格兰', '康沃尔'],
+  美国: [
+    '美国', '纽约', '纽约港', '哈莱姆', '芝加哥', '波士顿', '坦帕', '佛罗里达', '休斯敦', '洛杉矶', '好莱坞',
+    '拉斯维加斯', '加利福尼亚州', '罗得岛州', '弗吉尼亚州', '新泽西州', '缅因州',
+  ],
+  欧洲大陆: [
+    '法国', '德国', '意大利', '西班牙', '葡萄牙', '瑞士', '奥地利', '匈牙利', '波兰', '捷克', '捷克斯洛伐克', '中欧',
+    '荷兰', '比利时', '低地国家', '瑞典', '挪威', '丹麦', '芬兰', '希腊', '特洛伊', '摩纳哥', '地中海', '加利西亚',
+    '俄罗斯', '俄国', '苏联', '乌克兰',
+  ],
+  架空世界: ['架空'],
 };
+const REGION_GROUP = new Map(
+  Object.entries(REGION_PLACES).flatMap(([group, places]) => places.map((place): [string, string] => [place, group])),
+);
 
 export interface FilterGroup<T> {
   key: string;
@@ -29,8 +39,8 @@ export const FILTERS: FilterGroup<LibraryBook>[] = [
   },
   {
     key: '故事地点',
-    get: (b) => [...new Set((b.tags?.地区 ?? []).map((x) => REGION_GROUP[x] || '其他地区'))],
-    order: ['东南亚', '香港与中国', '英国', '美国', '欧洲大陆', '其他地区'],
+    get: (b) => [...new Set((b.tags?.地区 ?? []).map((x) => REGION_GROUP.get(x) ?? '其他地区'))],
+    order: [...Object.keys(REGION_PLACES), '其他地区'],
   },
   {
     key: '题材',
