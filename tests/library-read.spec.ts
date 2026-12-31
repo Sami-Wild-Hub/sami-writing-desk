@@ -5,6 +5,12 @@ import { stubFirebase, watchErrors } from './stub.ts';
 const READ = 'households/novel-stub-house/libraryRead';
 const tile = (page: Page, title: string) => page.locator('.rd', { hasText: title });
 const card = (page: Page, title: string) => page.locator('.lib-card', { hasText: title });
+/** 读完了 sits in the opened block, not on the card. */
+const finish = async (page: Page, title: string) => {
+  await expect(card(page, title).locator('.done')).toHaveCount(0);
+  await card(page, title).locator('.tog').click();
+  await page.locator('.panel .done').click();
+};
 const localDay = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -44,7 +50,7 @@ test('marking a recommendation as read, rating and reviewing it survive a reload
   const errors = watchErrors(page);
   const db = await stubFirebase(page);
   await page.goto('./library/');
-  await card(page, 'Harbor Ledger').locator('.done').click();
+  await finish(page, 'Harbor Ledger');
   await expect(card(page, 'Harbor Ledger')).toHaveClass(/finished/);
   await expect(card(page, 'Harbor Ledger').locator('.cat')).toHaveText('已读完没打分');
   await expect(page.locator('.lib-tabs a')).toHaveText(['推书1', '已读4']);
@@ -96,13 +102,28 @@ test('an existing review can be changed, a score and date cleared, beside the or
   await expect(tile(page, 'Already Finished Book').locator('time')).toHaveText('没填日期');
 });
 
+test('a wrong cover is replaced by pasting another https link', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/#read');
+  await tile(page, 'Lantern Season').locator('.op').click();
+  const link = page.locator('.ed').getByLabel('封面链接');
+  await link.fill('http://example.com/covers/plain.jpg');
+  await expect(page.locator('.ed .save')).toHaveText('封面链接要以 https:// 开头');
+  await link.fill('https://example.com/covers/lantern.jpg');
+  await expect(page.locator('.ed .save')).toHaveText('已保存');
+  expect(db.at(`${READ}/goodreads-1000001`)).toMatchObject({ cover: 'https://example.com/covers/lantern.jpg', rating: 3, date: '2024-11-02' });
+  await page.locator('.ed .fin').click();
+  await expect(tile(page, 'Lantern Season').locator('img')).toHaveAttribute('src', 'https://example.com/covers/lantern.jpg');
+});
+
 test('a book put back returns to the recommendations; written words need a confirmation', async ({ page }) => {
   const db = await stubFirebase(page);
   await page.goto('./library/');
-  await card(page, 'Harbor Ledger').locator('.done').click();
+  await finish(page, 'Harbor Ledger');
   await page.locator('.back').click();
   await expect(card(page, 'Harbor Ledger')).not.toHaveClass(/finished/);
-  await expect(card(page, 'Harbor Ledger').locator('.done')).toHaveText('读完了');
+  await card(page, 'Harbor Ledger').locator('.tog').click();
+  await expect(page.locator('.panel .done')).toHaveText('读完了');
   await expect.poll(() => db.at(`${READ}/harbor-ledger`)).toBeNull();
   await expect(page.locator('.lib-tabs a')).toHaveText(['推书2', '已读3']);
 

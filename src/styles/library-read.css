@@ -11,10 +11,9 @@
   /* A finished recommendation: ink ground, her own stars. */
   .lib-card.finished { --t: var(--lib-ink); --tint: var(--lib-ink); --art: none; }
   .finished .head { color: #fff; }
-  .acts { display: flex; gap: 10px; margin-top: auto; }
-  .acts > * { flex: 1; margin: 0 !important; }
   .done {
-    padding: 9px;
+    margin-top: 18px;
+    padding: 9px 26px;
     font: inherit;
     font-weight: 500;
     color: var(--lib-ink);
@@ -150,8 +149,10 @@
   .ed h4,.ed .lab { display: block; margin: 0 0 8px; padding: 0; font-size: 18px; font-weight: 700; line-height: 1.4; }
   .ed h4 small { margin-left: 10px; color: var(--lib-soft); font-size: 14px; font-weight: 400; }
   .who label { display: block; margin-top: 20px; font-weight: 700; font-size: 15px; }
+  .who input[type=url] { width: 100%; }
   .who input {
     display: block;
+    box-sizing: border-box;
     margin-top: 5px;
     padding: 8px 11px;
     font: inherit;
@@ -198,7 +199,6 @@
   .old .why { margin-bottom: 12px; }
   .old .tog { width: 100%; }
   .all { grid-column: 1/-1; padding-top: 22px; border-top: 1px solid var(--lib-line); }
-  .all .shut { display: none !important; }
   .end { grid-column: 2/-1; display: flex; align-items: center; gap: 12px; }
   .end .fin {
     padding: 9px 34px;
@@ -267,7 +267,7 @@
     .big,.big svg { width: 240px; height: 48px; }
     .give output { font-size: 22px; }
     .give .clr { position: absolute; right: 0; top: -46px; }
-    .acts > * { min-height: 44px; }
+    .tog,.done { min-height: 44px; }
     .lib-unsaved { top: auto; bottom: 12px; width: calc(100vw - 24px); justify-content: space-between; }
     #library-app:has(.lib-unsaved:not([hidden])) .lib-page { padding-bottom: 110px; }
   }

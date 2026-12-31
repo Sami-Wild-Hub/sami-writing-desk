@@ -1,6 +1,7 @@
 // Pure HTML renderers and filter definitions for the /library/ recommendation cards.
 import { esc } from '../archive/ui.ts';
 import { safeHttps, type LibraryBook, type LibraryRatings } from './schema.ts';
+import type { Similar } from './similar.ts';
 
 // Each shelf's ink, tint and motif live in library.css under [data-cat].
 export const CATEGORIES = ['Literary', '类型文学', 'Nonfiction'];
@@ -24,6 +25,8 @@ const REGION_GROUP = new Map(
   Object.entries(REGION_PLACES).flatMap(([group, places]) => places.map((place): [string, string] => [place, group])),
 );
 
+export const regionsOf = (book: LibraryBook) => [...new Set((book.tags?.地区 ?? []).map((x) => REGION_GROUP.get(x) ?? '其他地区'))];
+
 export interface FilterGroup<T> {
   key: string;
   get: (item: T) => string[];
@@ -39,7 +42,7 @@ export const FILTERS: FilterGroup<LibraryBook>[] = [
   },
   {
     key: '故事地点',
-    get: (b) => [...new Set((b.tags?.地区 ?? []).map((x) => REGION_GROUP.get(x) ?? '其他地区'))],
+    get: regionsOf,
     order: [...Object.keys(REGION_PLACES), '其他地区'],
   },
   {
@@ -124,15 +127,13 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
     .join('');
   const genderHtml = book.gender ? `<b aria-label="${book.gender === '♀' ? '女作者' : '男作者'}">${esc(book.gender)}</b>` : '<b></b>';
-  const tick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 8.5l4 4 8-9"/></svg>';
   return `<article class="lib-card" data-i="${index}" data-cat="${esc(book.category)}">` +
     `${coverHtml}` +
     `<div class="head"><div class="cat">${shelfLine(book)}</div>` +
     `<h2 lang="en">${esc(book.title)}</h2>` +
     `<div class="by">${esc(book.author)}${genderHtml}${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
-    `<div class="acts">${hasPanel(book) ? '<button type="button" class="tog" aria-expanded="false">展开</button>' : ''}` +
-    `<button type="button" class="done" aria-pressed="false">${tick}<span>读完了</span></button></div></div>` +
+    '<button type="button" class="tog" aria-expanded="false">展开</button></div>' +
     `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
 }
 
@@ -142,7 +143,25 @@ export function renderPanelInner(book: LibraryBook): string {
   const chatsHtml = book.chats?.length
     ? `<h3>原聊天</h3><p>${book.chats.map(([title, id]) => `<a href="https://chatgpt.com/c/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`).join('、')}</p>`
     : '';
-  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div><button type="button" class="shut">收起</button>`;
+  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div>`;
+}
+
+/** Only in the opened block, so scrolling past a card cannot mark it by accident. */
+export const renderDone = (finished: boolean) =>
+  `<button type="button" class="done" aria-pressed="${finished}">` +
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 8.5l4 4 8-9"/></svg>' +
+  `${finished ? '已读完' : '读完了'}</button>`;
+
+/** `indexOf` gives the book index that the page uses as a card's key. */
+export function renderSimilar(similar: Similar[], indexOf: (book: LibraryBook) => number): string {
+  if (!similar.length) return '';
+  const items = similar.map(({ book, why }) => {
+    const cover = safeHttps(book.cover);
+    return `<li><button type="button" class="sim" data-i="${indexOf(book)}">` +
+      `${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<i></i>'}` +
+      `<span><b lang="en">${esc(book.title)}</b><span>${esc(book.author)}</span><small>${esc(why)}</small></span></button></li>`;
+  }).join('');
+  return `<section class="sims"><h3>相似的书</h3><ul>${items}</ul></section>`;
 }
 
 export function renderFilters<T>(items: T[], groups: FilterGroup<T>[]): string {

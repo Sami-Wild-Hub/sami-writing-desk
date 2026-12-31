@@ -103,7 +103,7 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await expect(panel).toContainText('HTML <script>test</script>');
   await expect(panel).toContainText('Escaped <img src=x onerror=alert(1)> text.');
   await expect(panel.locator('script')).toHaveCount(0);
-  await expect(panel.locator('img')).toHaveCount(0);
+  await expect(panel.locator('.cols img')).toHaveCount(0);
   await expect(panel.locator('a')).toHaveAttribute('href', 'https://chatgpt.com/c/chat-sample-1');
 
   await harborCard.locator('.tog').click();
@@ -146,4 +146,25 @@ test('on a phone an open panel keeps its scroll position when the address bar re
   await page.waitForTimeout(300);
   await expect(page.locator('.panel[data-kept]')).toHaveCount(1);
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(before - 1);
+});
+
+test('a similar book opens right after the card it was found from, even when the filters hide it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await stubFirebase(page);
+  await page.goto('./library/');
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  await page.locator('.lib-card .tog').click();
+  // Iron Foundry belongs to the other novel; the finished book is never suggested.
+  await expect(page.locator('.sim b')).toHaveText(['Iron Foundry']);
+  await page.locator('.sim').click();
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger', 'Iron Foundry']);
+  await expect(page.locator('.panel')).toHaveCount(1);
+  await expect(page.locator('.panel')).toHaveAttribute('aria-label', 'Iron Foundry');
+  await expect(page.locator('.lib-card .tog')).toHaveText(['展开', '收起']);
+  await expect(page.locator('.sim b')).toHaveText(['Harbor Ledger']);
+  // Going back moves the card that is already there instead of adding a second one.
+  await page.locator('.sim').click();
+  await expect(page.locator('.lib-card h2')).toHaveText(['Iron Foundry', 'Harbor Ledger']);
+  await page.fill('#lib-search', 'Clara');
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
 });

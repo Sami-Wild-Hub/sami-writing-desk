@@ -1,8 +1,8 @@
-// The opened block of a read book: finishing date, half-star rating and review, next to the original recommendation.
+// The opened block of a read book: finishing date, cover link, half-star rating and review, next to the original recommendation.
 import { esc } from '../archive/ui.ts';
 import { hasPanel, paragraphs, renderPanelInner, starFill, starWidth } from './render.ts';
 import type { ReadFields, SaveState } from './readStore.ts';
-import type { LibraryBook, ReadRecord } from './schema.ts';
+import { safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
 
 const TYPING_PAUSE = 800;
 const SCORES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
@@ -33,7 +33,8 @@ const scoreInput = (score: number, current: number | undefined) =>
 function markup(record: ReadRecord, book: LibraryBook | undefined): string {
   return `<div class="who"><h3 lang="en">${esc(record.title)}</h3><p>${esc(record.author)}</p>` +
     `${record.series ? `<p class="ser" lang="en">${esc(record.series)}</p>` : ''}` +
-    `<label>读完日期<input type="date" value="${esc(record.date)}"></label></div>` +
+    `<label>读完日期<input type="date" value="${esc(record.date)}"></label>` +
+    `<label>封面链接<input type="url" value="${esc(record.cover)}" placeholder="https://"></label></div>` +
     `<div class="my"><fieldset class="give"><legend class="lab">我的评分</legend><div>` +
     `<div class="big">${starFill(record.rating)}${SCORES.map((score) => scoreInput(score, record.rating)).join('')}</div>` +
     `<output></output><button type="button" class="txt clr">清除</button></div></fieldset>` +
@@ -79,11 +80,15 @@ export function createEditor({ record, book, save, flush }: EditorOptions): Edit
     event.stopPropagation();
     const field = event.target as HTMLInputElement | HTMLTextAreaElement;
     if (field.type === 'radio') rate(Number(field.value));
-    else if (field.type !== 'date') save({ review: field.value.trim() ? field.value : null }, TYPING_PAUSE);
+    else if (field.type === 'url') {
+      const cover = safeHttps(field.value);
+      if (cover || !field.value.trim()) save({ cover }, TYPING_PAUSE);
+      else part('.save').textContent = '封面链接要以 https:// 开头';
+    } else if (field.type !== 'date') save({ review: field.value.trim() ? field.value : null }, TYPING_PAUSE);
     // A half-typed date reads as empty or as year 0002; neither is what she means.
     else if (!field.validity.badInput && /^((19|20)\d\d-.*)?$/.test(field.value)) save({ date: field.value || null });
   });
-  part('textarea').addEventListener('blur', flush);
+  element.querySelectorAll('textarea, input[type=url]').forEach((field) => field.addEventListener('blur', flush));
 
   return {
     element,

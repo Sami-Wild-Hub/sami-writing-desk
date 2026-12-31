@@ -2,11 +2,12 @@
 // Reads and writes: localStorage library-novel.
 import { esc } from '../archive/ui.ts';
 import { createEditor, type Editor } from './editor.ts';
-import { renderCard, renderFilters, renderPanelInner, shelfLine, type FilterGroup } from './render.ts';
+import { renderCard, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
 import { safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
 import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
+import { SimilarBooks } from './similar.ts';
 
 const NOVEL_KEY = 'library-novel';
 const ALL_NOVELS = '全部小说';
@@ -41,6 +42,7 @@ export class LibraryView {
   private readonly groups: FilterGroup<LibraryBook>[];
   private readonly listeners = new AbortController();
   private opened: Opened | null = null;
+  private readonly similar: Promise<SimilarBooks>;
   private listWidth = 0;
 
   constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore) {
@@ -61,6 +63,7 @@ export class LibraryView {
     };
     this.showUnsaved();
     this.showPage();
+    this.similar = SimilarBooks.build(books);
   }
 
   dispose() { this.listeners.abort(); }
@@ -140,14 +143,29 @@ export class LibraryView {
       return;
     }
     if (target.closest('.op')) return this.toggle('mine', target.closest<HTMLElement>('.rd')!.dataset.id!);
-    const card = target.closest<HTMLElement>('.lib-card');
-    if (!card) return;
-    if (target.closest('.tog')) this.toggle('info', card.dataset.i!);
-    else if (target.closest('.done')) {
-      const book = this.books[Number(card.dataset.i)];
-      if (!this.recordOf(book)) this.finish(book, card);
-      this.toggle('mine', card.dataset.i!);
+    if (target.closest('.done')) {
+      const { card } = this.opened!;
+      const book = this.books[Number(card)];
+      if (!this.recordOf(book)) this.finish(book, this.cardOf(card)!);
+      return this.toggle('mine', card);
     }
+    const sim = target.closest<HTMLElement>('.sim');
+    if (sim) return this.visit(sim.dataset.i!);
+    const card = target.closest<HTMLElement>('.lib-card');
+    if (card && target.closest('.tog')) this.toggle('info', card.dataset.i!);
+  }
+
+  /** Opens a similar book right after the one it was found from, even when the filters hide it; the next draw restores the order. */
+  private visit(key: string) {
+    const from = this.cardOf(this.opened!.card)!;
+    this.close(false);
+    const card = this.cardOf(key);
+    if (card) from.after(card);
+    else from.insertAdjacentHTML('afterend', this.cardHtml(this.books[Number(key)]));
+    this.toggle('info', key);
+    const shown = this.cardOf(key)!;
+    shown.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    shown.querySelector<HTMLElement>('.tog')!.focus({ preventScroll: true });
   }
 
   private finish(book: LibraryBook, card: HTMLElement) {
@@ -179,8 +197,6 @@ export class LibraryView {
     card.querySelector('.cat')!.innerHTML = record
       ? `<span>已读完</span><span class="sc">${scoreHtml(record.rating)}</span>`
       : shelfLine(book);
-    card.querySelector('.done')!.setAttribute('aria-pressed', String(Boolean(record)));
-    card.querySelector('.done span')!.textContent = record ? '已读完' : '读完了';
   }
 
   private showPage() {
@@ -238,10 +254,12 @@ export class LibraryView {
     const matches = this.matcher(this.groups);
     return this.unread.filter((book) => this.inNovel(book) && matches(book))
       .sort((a, b) => compareBooks(a, b, this.shelf.priority))
-      .map((book) => {
-        const stats = book.goodreads ?? this.shelf.stats?.[goodreadsId(book) ?? ''];
-        return renderCard(book, this.books.indexOf(book), stats, pagesOf(book, this.shelf));
-      }).join('');
+      .map((book) => this.cardHtml(book)).join('');
+  }
+
+  private cardHtml(book: LibraryBook): string {
+    const stats = book.goodreads ?? this.shelf.stats?.[goodreadsId(book) ?? ''];
+    return renderCard(book, this.books.indexOf(book), stats, pagesOf(book, this.shelf));
   }
 
   private count() {
@@ -286,7 +304,9 @@ export class LibraryView {
     panel.className = 'panel';
     panel.dataset.cat = book.category;
     panel.setAttribute('aria-label', book.title);
-    panel.innerHTML = renderPanelInner(book);
+    panel.innerHTML = `${renderPanelInner(book)}${renderDone(Boolean(this.recordOf(book)))}<button type="button" class="shut">收起</button>`;
+    void this.similar.then((all) => panel.querySelector('.shut')!.insertAdjacentHTML('beforebegin',
+      renderSimilar(all.to(book, (other) => !this.recordOf(other)), (other) => this.books.indexOf(other))));
     return { kind: 'info', card, panel };
   }
 
@@ -333,7 +353,7 @@ export class LibraryView {
     if (!goBack) return;
     const host = this.cardOf(card);
     host?.scrollIntoView({ block: 'nearest' });
-    host?.querySelector<HTMLElement>('.op')?.focus({ preventScroll: true });
+    host?.querySelector<HTMLElement>('.op, .tog')?.focus({ preventScroll: true });
   }
 
   /** Puts the opened block under its card's row, with the pointer below the card. */
