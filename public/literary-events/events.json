@@ -3846,6 +3846,37 @@
       "alternateIsbns": [],
       "bookSource": "https://www.nyrb.com/products/perfection",
       "coverSources": []
+    },
+    {
+      "id": "the-mount-age-of-innocence-2027-03-25",
+      "date": "2027-03-25",
+      "time": "4–5 PM EDT",
+      "title": "The Mount Online Book Club: The Age of Innocence",
+      "author": "Edith Wharton (作品)",
+      "host": "The Mount",
+      "topic": "reading",
+      "price": "free",
+      "cost": "免费",
+      "format": "Zoom 线上",
+      "description": "讨论《The Age of Innocence》原著及其影视改编；欢迎未读过原著的参与者，可能涉及剧透。",
+      "match": "关注社交规范、婚姻与阶级如何限制人物选择；比较小说的潜台词、叙述视角与影视改编的表达方式。",
+      "replay": "未公布",
+      "url": "https://edithwharton.org/event/2027-book-club-march/",
+      "book": "The Age of Innocence",
+      "isbn": "9780143134817",
+      "recorded": false,
+      "status": "官方列出免费报名及 Zoom 入口；名额未独立核实",
+      "checked": "2026-12-30",
+      "cover": "https://images.penguinrandomhouse.com/cover/9780143134817",
+      "bookAuthor": "Edith Wharton",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9780451530882"
+      ],
+      "bookSource": "https://penguinrandomhousehighereducation.com/book/?isbn=9780143134817",
+      "coverSources": [
+        "https://images.penguinrandomhouse.com/cover/9780143134817"
+      ]
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
