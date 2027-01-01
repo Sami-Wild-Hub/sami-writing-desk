@@ -1,5 +1,6 @@
 // The sub-score chart of a read book. 改分 turns its bars into sliders, so a stray tap cannot change a score.
 import { esc } from '../archive/ui.ts';
+import { langOf } from './render.ts';
 import { DIMENSIONS, FULL_SCORE, type Scores, type ScoreSheet } from './scores.ts';
 
 const STEP = 0.5;
@@ -7,7 +8,7 @@ const percent = (score: number) => (score / FULL_SCORE) * 100;
 
 function rowHtml(name: string, sheet: ScoreSheet): string {
   const ref = sheet.compare?.scores[name];
-  return `<div class="row" data-name="${esc(name)}"><dt lang="en">${esc(name)}</dt>` +
+  return `<div class="row" data-name="${esc(name)}"><dt${langOf(name)}>${esc(name)}</dt>` +
     `<dd class="track"><i></i>${ref === undefined ? '' : `<u style="left:${percent(ref)}%"></u>`}` +
     `<input type="range" min="1" max="${FULL_SCORE}" step="${STEP}" aria-label="${esc(name)}" hidden></dd>` +
     `<dd class="val"><s></s><b></b></dd>${sheet.compare ? `<dd class="ref">${ref ?? ''}</dd>` : ''}` +

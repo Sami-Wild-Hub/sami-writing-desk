@@ -70,8 +70,9 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await page.locator('#f input[data-k="书架"][value="类型文学"]').uncheck();
   await expect(page.locator('.lib-card')).toHaveCount(2);
 
-  // Filter by 篇幅: 280 pages is short, exactly 500 is long, and no book is 中.
-  await expect(page.locator('#f fieldset').nth(1).locator('legend')).toHaveText('篇幅');
+  // Filter by 语言 and 篇幅: 280 pages is short, exactly 500 is long, and no book is 中.
+  await expect(page.locator('#f fieldset').nth(1).locator('legend')).toHaveText('语言');
+  await expect(page.locator('#f fieldset').nth(2).locator('legend')).toHaveText('篇幅');
   const lengths = page.locator('#f input[data-k="篇幅"]');
   await expect(lengths).toHaveCount(2);
   await lengths.nth(0).check();

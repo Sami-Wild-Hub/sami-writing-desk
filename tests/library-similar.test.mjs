@@ -51,3 +51,40 @@ test('at most five books, one per author, and only allowed ones', async () => {
   assert.ok(!titles(similar).includes('Other 1'));
   assert.ok(!titles(similar).includes('Source'));
 });
+
+test('Chinese books find genuine matches without treating all Chinese books as alike or empty', async () => {
+  const source = make('金陵商行', ['航运与商行', '婚姻与旧情'], {
+    language: 'zh',
+    author: '沈秋',
+    tags: { 年代: ['1930s'], 地区: ['上海'], 题材: ['航运与商行', '婚姻与旧情'] },
+    ratings: rated(9, 7, 8),
+    reason: ['民国上海商行继承与旧情拉扯，写家族账本和体面人的算计。'],
+    blurb: ['三十年代上海外滩老字号商行风波，男女主在家族利益与旧情之间周旋。'],
+  });
+  const alikeZh = make('外滩旧事', ['航运与商行', '婚姻与旧情'], {
+    language: 'zh',
+    author: '林微',
+    tags: { 年代: ['1930s'], 地区: ['上海'], 题材: ['航运与商行', '婚姻与旧情'] },
+    ratings: rated(8.8, 7.2, 8.1),
+    reason: ['同样写民国上海商行风波与旧情拉扯，和《金陵商行》气质很近。'],
+    blurb: ['外滩老字号家族商行暗流涌动。'],
+  });
+  const unrelatedZh = make('星际种田指南', ['幻想'], {
+    language: 'zh',
+    author: '周明',
+    tags: { 年代: ['未来'], 地区: ['架空'], 题材: ['幻想'] },
+    ratings: rated(5, 9.5, 3),
+    reason: ['轻松星际种田与机甲冒险。'],
+    blurb: ['主角在荒星开垦农场养鸡种菜。'],
+  });
+  const alikeEn = make('Shanghai Ledger', ['航运与商行', '婚姻与旧情'], {
+    author: 'Clara Venn',
+    tags: { 年代: ['1930s'], 地区: ['上海'], 题材: ['航运与商行', '婚姻与旧情'] },
+    ratings: rated(9, 7, 8),
+    reason: ['民国上海商行旧账与婚姻博弈。'],
+    blurb: ['A trading house in 1930s Shanghai faces a succession crisis.'],
+  });
+  const similar = (await SimilarBooks.build([source, alikeZh, unrelatedZh, alikeEn])).to(source, any);
+  assert.deepEqual(titles(similar), ['外滩旧事', 'Shanghai Ledger']);
+  assert.match(similar[0].why, /评语里把两本放在一起讲过/);
+});

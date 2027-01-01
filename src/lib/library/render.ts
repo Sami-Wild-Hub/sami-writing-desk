@@ -33,8 +33,12 @@ export interface FilterGroup<T> {
   order: string[];
 }
 
+export const LANGUAGES = ['中文', '英文'];
+export const languageOf = (book: LibraryBook) => (book.language === 'zh' ? '中文' : '英文');
+
 export const FILTERS: FilterGroup<LibraryBook>[] = [
   { key: '书架', get: (b) => [b.category], order: CATEGORIES },
+  { key: '语言', get: (b) => [languageOf(b)], order: LANGUAGES },
   {
     key: '故事年代',
     get: (b) => b.era ?? [],
@@ -55,10 +59,16 @@ export const FILTERS: FilterGroup<LibraryBook>[] = [
   },
 ];
 
-export const LENGTHS = ['短 · 300 页以内', '中 · 300–499 页', '长 · 500 页以上'];
+export const LENGTHS = ['短 · 300页 / 20万字内', '中 · 300–499页 / 20–35万', '长 · 500页 / 35万字+'];
 
 /** Index into LENGTHS for a page count. */
 export const lengthOf = (pages: number) => (pages < 300 ? 0 : pages < 500 ? 1 : 2);
+
+/** Index into LENGTHS for a Chinese word count. */
+export const wordLengthOf = (words: number) => (words < 200_000 ? 0 : words < 350_000 ? 1 : 2);
+
+export const formatWords = (words: number) =>
+  (words >= 10_000 ? `${Number((words / 10_000).toFixed(1))} 万字` : `${words.toLocaleString('en-US')} 字`);
 
 const STAR_PATH = 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z';
 
@@ -110,16 +120,23 @@ export const shelfLine = (book: LibraryBook) => `${esc(book.category)}${renderSt
 export function renderCard(book: LibraryBook, index: number, stats?: [number, number], pages?: number | null): string {
   const coverUrl = safeHttps(book.cover);
   const coverHtml = coverUrl
-    ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面">`
+    ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面" referrerpolicy="no-referrer">`
     : '<div class="cov cov-empty" aria-hidden="true"></div>';
-  const url = safeHttps(book.links?.Goodreads);
-  const goodreads = stats && url
-    ? `<li><span>Goodreads</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
-      `<strong>${stats[0].toFixed(2)}</strong> ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
-    : '';
+  const douban = book.douban;
+  const doubanUrl = safeHttps(book.links?.豆瓣);
+  const grUrl = safeHttps(book.links?.Goodreads);
+  const scoreItem = douban
+    ? `<li><span>豆瓣</span>${doubanUrl
+      ? `<a href="${esc(doubanUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
+        `<strong>${douban[0].toFixed(1)}</strong> ${douban[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a>`
+      : `<div><strong>${douban[0].toFixed(1)}</strong> ${douban[1].toLocaleString('en-US')} 人评分 <small>（快照）</small></div>`}</li>`
+    : stats && grUrl
+      ? `<li><span>Goodreads</span><a href="${esc(grUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
+        `<strong>${stats[0].toFixed(2)}</strong> ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
+      : '';
   const awards = (book.awards ?? []).map(([kind, text]) =>
     `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('');
-  const awardsHtml = goodreads || awards ? `<ul class="aw">${goodreads}${awards}</ul>` : '';
+  const awardsHtml = scoreItem || awards ? `<ul class="aw">${scoreItem}${awards}</ul>` : '';
   const tagsHtml = Object.values(book.tags ?? {}).flat().map((t) => `<span>${esc(t)}</span>`).join('');
   const linksHtml = Object.entries(book.links ?? {})
     .map(([label, raw]) => [label, safeHttps(raw)] as const)
@@ -127,18 +144,21 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     .map(([label, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`)
     .join('');
   const genderHtml = book.gender ? `<b aria-label="${book.gender === '♀' ? '女作者' : '男作者'}">${esc(book.gender)}</b>` : '<b></b>';
+  const lengthHtml = book.words
+    ? `<span class="pages">${esc(formatWords(book.words))}</span>`
+    : pages ? `<span class="pages">${pages} 页</span>` : '';
   return `<article class="lib-card" data-i="${index}" data-cat="${esc(book.category)}">` +
     `${coverHtml}` +
     `<div class="head"><div class="cat">${shelfLine(book)}</div>` +
-    `<h2 lang="en">${esc(book.title)}</h2>` +
-    `<div class="by">${esc(book.author)}${genderHtml}${esc(book.year)}${pages ? `<span class="pages">${pages} 页</span>` : ''}</div></div>` +
+    `<h2${langOf(book.title)}>${esc(book.title)}</h2>` +
+    `<div class="by">${esc(book.author)}${genderHtml}${esc(book.year)}${lengthHtml}</div></div>` +
     `<div class="body">${awardsHtml}<div class="why">${paragraphs(book.reason ?? [])}</div>` +
     '<button type="button" class="tog" aria-expanded="false">展开</button></div>' +
     `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
 }
 
 export function renderPanelInner(book: LibraryBook, ratings = book.ratings): string {
-  const blurbHtml = book.blurb?.length ? `<h3>简介</h3><div lang="en" class="full">${paragraphs(book.blurb)}</div>` : '';
+  const blurbHtml = book.blurb?.length ? `<h3>简介</h3><div class="full">${paragraphs(book.blurb)}</div>` : '';
   const moreHtml = (book.more ?? []).map(([heading, body]) => `<h3>${esc(heading)}</h3>${paragraphs(body)}`).join('');
   const chatsHtml = book.chats?.length
     ? `<h3>原聊天</h3><p>${book.chats.map(([title, id]) => `<a href="https://chatgpt.com/c/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`).join('、')}</p>`
@@ -158,7 +178,7 @@ export const renderDiscard = () => '<button type="button" class="discard">不看
 /** The deleted recommendations, folded up under the list. */
 export const renderDiscarded = (entries: [id: string, title: string, author: string][]) => (entries.length
   ? `<details class="gone"><summary>删掉的书<small>${entries.length} 本</small></summary><ul>${entries.map(([id, title, author]) =>
-    `<li><span><b lang="en">${esc(title)}</b>${esc(author)}</span><button type="button" class="txt restore" data-id="${esc(id)}">放回推书</button></li>`).join('')}</ul></details>`
+    `<li><span><b${langOf(title)}>${esc(title)}</b>${esc(author)}</span><button type="button" class="txt restore" data-id="${esc(id)}">放回推书</button></li>`).join('')}</ul></details>`
   : '');
 
 /** `indexOf` gives the book index that the page uses as a card's key. */
@@ -167,8 +187,8 @@ export function renderSimilar(similar: Similar[], indexOf: (book: LibraryBook) =
   const items = similar.map(({ book, why }) => {
     const cover = safeHttps(book.cover);
     return `<li><button type="button" class="sim" data-i="${indexOf(book)}">` +
-      `${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<i></i>'}` +
-      `<span><b lang="en">${esc(book.title)}</b><span>${esc(book.author)}</span><small>${esc(why)}</small></span></button></li>`;
+      `${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<i></i>'}` +
+      `<span><b${langOf(book.title)}>${esc(book.title)}</b><span>${esc(book.author)}</span><small>${esc(why)}</small></span></button></li>`;
   }).join('');
   return `<section class="sims"><h3>相似的书</h3><ul>${items}</ul></section>`;
 }

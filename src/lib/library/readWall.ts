@@ -28,7 +28,7 @@ export const readFilters = (records: ReadRecord[]): FilterGroup<ReadRecord>[] =>
 ];
 
 export const blankCover = (record: ReadRecord) =>
-  `<div class="rcov nocov" lang="en">${esc(shortTitle(record.title))}<i>${esc(record.author)}</i></div>`;
+  `<div class="rcov nocov"${langOf(record.title)}>${esc(shortTitle(record.title))}<i>${esc(record.author)}</i></div>`;
 
 function renderTile([id, record]: ReadEntry, heading: string): string {
   const cover = safeHttps(record.cover);
@@ -36,8 +36,8 @@ function renderTile([id, record]: ReadEntry, heading: string): string {
   const review = record.review?.trim();
   return `<div class="cell${review ? ' wide' : ''}"><div class="rule">${heading}</div>` +
     `<article class="rd" data-id="${esc(id)}"><div class="sc">${scoreHtml(record.rating)}</div>` +
-    `${cover ? `<img class="rcov" src="${esc(cover)}" alt="" loading="lazy">` : blankCover(record)}` +
-    `<div class="tt"><h3 lang="en"><button type="button" class="op" aria-expanded="false">${esc(title)}</button></h3><p>${esc(record.author)}</p></div>` +
+    `${cover ? `<img class="rcov" src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : blankCover(record)}` +
+    `<div class="tt"><h3${langOf(title)}><button type="button" class="op" aria-expanded="false">${esc(title)}</button></h3><p>${esc(record.author)}</p></div>` +
     `${review ? `<div class="say"><p${langOf(review)}>${esc(review)}</p></div>` : ''}` +
     `<div class="ft"><time>${dayOf(record.date)}</time>${record.rec ? '<span>推书来的</span>' : ''}</div></article></div>`;
 }

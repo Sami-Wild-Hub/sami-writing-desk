@@ -98,7 +98,7 @@ body.library-page {
 .library-page .lib-filters .sw { box-sizing: border-box; width: 16px; height: 16px; border: 2px solid var(--t); border-radius: 4px; background: var(--tint); flex: none; }
 .library-page .lib-filters legend { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
 .library-page .lib-filters label { display: flex; align-items: center; gap: 9px; padding: 4px 0; cursor: pointer; }
-.library-page .lib-filters label input { width: 17px; height: 17px; margin: 0; accent-color: var(--lib-ink); }
+.library-page .lib-filters label input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--lib-ink); }
 .library-page .lib-filters .n { margin-left: auto; color: var(--lib-soft); font-size: 14px; }
 
 .library-page .lib-grid {
@@ -262,7 +262,7 @@ body.library-page {
 .library-page .cols h3:first-child { margin-top: 0; }
 .library-page .cols p { margin: 0 0 10px; }
 .library-page :is(.why, .cols) p { white-space: pre-line; }
-.library-page .cols .full { font: 400 17px/1.6 Literata, Georgia, serif; }
+.library-page .cols .full { font-size: 17px; line-height: 1.6; }
 .library-page .cols a { color: inherit; text-underline-offset: 3px; }
 
 .library-page .sims { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--lib-line); }

@@ -1,6 +1,6 @@
 // The opened block of a read book: finishing date, cover link, half-star rating, review and sub-scores, above the original recommendation.
 import { esc } from '../archive/ui.ts';
-import { hasPanel, paragraphs, renderPanelInner, starFill, starWidth } from './render.ts';
+import { hasPanel, langOf, paragraphs, renderPanelInner, starFill, starWidth } from './render.ts';
 import type { ReadFields, SaveState } from './readStore.ts';
 import { createScoreChart } from './scoreChart.ts';
 import type { Scores, ScoreSheet } from './scores.ts';
@@ -33,8 +33,8 @@ const scoreInput = (score: number, current: number | undefined) =>
   `style="left:${score === 1 ? 0 : score * 20 - 10}%${score === 1 ? ';width:20%' : ''}">`;
 
 function markup(record: ReadRecord, book: LibraryBook | undefined): string {
-  return `<div class="who"><h3 lang="en">${esc(record.title)}</h3><p>${esc(record.author)}</p>` +
-    `${record.series ? `<p class="ser" lang="en">${esc(record.series)}</p>` : ''}` +
+  return `<div class="who"><h3${langOf(record.title)}>${esc(record.title)}</h3><p>${esc(record.author)}</p>` +
+    `${record.series ? `<p class="ser"${langOf(record.series)}>${esc(record.series)}</p>` : ''}` +
     `<label>读完日期<input type="date" value="${esc(record.date)}"></label>` +
     `<label>封面链接<input type="url" value="${esc(record.cover)}" placeholder="https://"></label></div>` +
     `<div class="my"><fieldset class="give"><legend class="lab">我的评分</legend><div>` +

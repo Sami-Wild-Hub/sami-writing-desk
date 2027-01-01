@@ -1,6 +1,6 @@
 // Private shelf snapshot, page counts, filter groups and sort order of the recommendation cards.
 import type { LibraryBook } from './schema.ts';
-import { FILTERS, LENGTHS, lengthOf, type FilterGroup } from './render.ts';
+import { FILTERS, LENGTHS, lengthOf, wordLengthOf, type FilterGroup } from './render.ts';
 
 export type Shelf = { stats?: Record<string, [number, number]>; pages?: Record<string, number>; priority: string[]; pairs: Record<string, string[]> };
 
@@ -40,22 +40,23 @@ export function shelfFilters(books: LibraryBook[], shelf: Shelf): FilterGroup<Li
   const length = {
     key: '篇幅',
     get: (b: LibraryBook) => {
+      if (b.words) return [LENGTHS[wordLengthOf(b.words)]];
       const pages = pagesOf(b, shelf);
       return pages ? [LENGTHS[lengthOf(pages)]] : [];
     },
     order: LENGTHS,
   };
-  return [FILTERS[0], length, { key: '人物关系', get, order }, ...FILTERS.slice(1)];
+  return [FILTERS[0], FILTERS[1], length, { key: '人物关系', get, order }, ...FILTERS.slice(2)];
 }
 
 const AWARD_POINTS: Record<string, number> = { 获奖: 1, 短名单: 0.5, 提名: 0.5, 长名单: 0.25 };
 
 /**
  * Default order of the recommendations, 0 to 1: half how strongly the book is recommended, 30% how many
- * people rated it on Goodreads (log scale, 100 to 1,000,000), 20% awards (each further one adds less).
+ * people rated it on Goodreads or Douban (log scale, 100 to 1,000,000), 20% awards (each further one adds less).
  */
 export function rankOf(book: LibraryBook, shelf: Shelf): number {
-  const readers = statsOf(book, shelf)?.[1] ?? 0;
+  const readers = book.douban?.[1] ?? statsOf(book, shelf)?.[1] ?? 0;
   const reach = Math.max(0, Math.min(1, (Math.log10(Math.max(1, readers)) - 2) / 4));
   const points = (book.awards ?? []).reduce((sum, [kind]) => sum + (AWARD_POINTS[kind] ?? 0), 0);
   return 0.5 * (book.recommend ?? 0) / 5 + 0.3 * reach + 0.2 * (1 - 0.5 ** points);

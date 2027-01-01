@@ -81,15 +81,27 @@ def validate_book(book: object, source: str) -> list[str]:
     year = book.get("year")
     if not isinstance(year, int) or isinstance(year, bool):
         errors.append("year must be an integer")
+    language = book.get("language")
+    if language is not None and language != "zh":
+        errors.append("language must be 'zh'")
     pages = book.get("pages")
     if pages is not None and (not isinstance(pages, int) or isinstance(pages, bool) or pages <= 0):
         errors.append("pages must be a positive integer")
+    words = book.get("words")
+    if words is not None and (not isinstance(words, int) or isinstance(words, bool) or words <= 0):
+        errors.append("words must be a positive integer")
     goodreads = book.get("goodreads")
     if goodreads is not None and not (
         isinstance(goodreads, list) and len(goodreads) == 2 and _is_num(goodreads[0]) and 0 < goodreads[0] <= 5
         and isinstance(goodreads[1], int) and not isinstance(goodreads[1], bool) and goodreads[1] > 0
     ):
         errors.append("goodreads must be [average, rating count]")
+    douban = book.get("douban")
+    if douban is not None and not (
+        isinstance(douban, list) and len(douban) == 2 and _is_num(douban[0]) and 0 < douban[0] <= 10
+        and isinstance(douban[1], int) and not isinstance(douban[1], bool) and douban[1] > 0
+    ):
+        errors.append("douban must be [average, rating count]")
     if book.get("category") not in CATEGORIES:
         errors.append(f"category must be one of {sorted(CATEGORIES)}")
     if not _is_str_list(book.get("novels")):

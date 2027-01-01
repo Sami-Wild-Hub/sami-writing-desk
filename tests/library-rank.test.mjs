@@ -23,3 +23,11 @@ test('a rating count from the snapshot counts; missing data ranks low instead of
   assert.equal(rankOf(make('Snapshot', 4, 0, [], link), shelf), rankOf(make('In File', 4, 1_000_000), shelf));
   assert.equal(rankOf({ title: 'Bare', recommend: null }, shelf), 0);
 });
+
+test('Chinese books use Douban rating count on the same scale and weights', () => {
+  const zh = { title: '繁花', language: 'zh', recommend: 4, douban: [8.7, 30_000], awards: [], links: {} };
+  const en = make('Same Reach', 4, 30_000);
+  const zhLow = { title: '小众书', language: 'zh', recommend: 4, douban: [9.1, 300], awards: [], links: {} };
+  assert.equal(rankOf(zh, shelf), rankOf(en, shelf));
+  assert.ok(rankOf(zh, shelf) > rankOf(zhLow, shelf));
+});

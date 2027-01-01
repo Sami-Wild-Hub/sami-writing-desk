@@ -15,10 +15,16 @@ export interface LibraryBook {
   author: string;
   gender: '♂' | '♀' | string;
   year: number;
+  /** "zh" for Chinese books; absent for English books. */
+  language?: 'zh' | null;
   /** Median page count over the English editions; optional. */
   pages?: number | null;
+  /** Word count for Chinese books; optional. */
+  words?: number | null;
   /** Goodreads average and rating count when the book was added; optional. */
   goodreads?: [number, number] | null;
+  /** Douban average (10-point scale) and rating count; optional. */
+  douban?: [number, number] | null;
   category: string;
   novels: string[];
   recommend: number | null;
@@ -62,7 +68,7 @@ export const DISCARDED = 'discarded--';
 export const SCORES = 'scores--';
 
 /** Title without its series or subtitle. */
-export const shortTitle = (title: string) => title.split(/: | \[| \(/)[0];
+export const shortTitle = (title: string) => title.split(/: |：| \[| \(|（/)[0].trim();
 
 const bookKey = ({ title, author }: { title: string; author: string }) =>
   `${shortTitle(title)}|${author.trim().split(/\s+/).at(-1)}`.toLowerCase().replace(/’/g, "'");
