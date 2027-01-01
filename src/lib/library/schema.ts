@@ -1,4 +1,5 @@
 // Library book and read-record schemas, HTTPS URL guard, and RTDB payload parser.
+import type { ReadRatings } from './scores.ts';
 
 export interface LibraryRatings {
   scale: number;
@@ -57,6 +58,9 @@ export interface ReadRecord {
 /** A record under this id prefix is a recommendation she deleted, not a book she read; it holds only title, author and rec. */
 export const DISCARDED = 'discarded--';
 
+/** A record under this prefix plus a read record's id holds her own sub-scores of that book, as lines in `review`. */
+export const SCORES = 'scores--';
+
 /** Title without its series or subtitle. */
 export const shortTitle = (title: string) => title.split(/: | \[| \(/)[0];
 
@@ -75,6 +79,12 @@ export function safeHttps(raw: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Estimated sub-scores of read books, published next to the cards; absent until the first publish. */
+export function parseReadRatings(raw: unknown): ReadRatings {
+  const text = (raw as { readRatings?: unknown } | null)?.readRatings;
+  return typeof text === 'string' ? JSON.parse(text) as ReadRatings : {};
 }
 
 export function parseLibraryPayload(raw: unknown): LibraryBook[] {

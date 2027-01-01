@@ -1,8 +1,10 @@
-// The opened block of a read book: finishing date, cover link, half-star rating and review, next to the original recommendation.
+// The opened block of a read book: finishing date, cover link, half-star rating, review and sub-scores, above the original recommendation.
 import { esc } from '../archive/ui.ts';
 import { hasPanel, paragraphs, renderPanelInner, starFill, starWidth } from './render.ts';
 import type { ReadFields, SaveState } from './readStore.ts';
-import { safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { createScoreChart } from './scoreChart.ts';
+import type { Scores, ScoreSheet } from './scores.ts';
+import { safeHttps, shortTitle, type LibraryBook, type ReadRecord } from './schema.ts';
 
 const TYPING_PAUSE = 800;
 const SCORES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
@@ -10,8 +12,10 @@ const STATE_TEXT: Record<SaveState, string> = { saving: '正在保存…', saved
 
 export interface EditorOptions {
   record: ReadRecord;
-  /** The book's card, shown beside and below the review. */
+  /** The book's card, shown below the review. */
   book?: LibraryBook;
+  sheet: ScoreSheet;
+  saveScores(mine: Scores): void;
   save(fields: ReadFields, delay?: number): void;
   /** Sends what is still waiting for a typing pause. */
   flush(): void;
@@ -37,17 +41,17 @@ function markup(record: ReadRecord, book: LibraryBook | undefined): string {
     `<div class="big">${starFill(record.rating)}${SCORES.map((score) => scoreInput(score, record.rating)).join('')}</div>` +
     `<output></output><button type="button" class="txt clr">清除</button></div></fieldset>` +
     `<label class="lab" for="rv">我的评价</label><textarea id="rv" maxlength="50000" placeholder="想写就写几句">${esc(record.review)}</textarea></div>` +
-    `${book ? recommendation(book, record.rec) : ''}` +
     `<div class="end"><button type="button" class="fin">收起</button><span class="save" role="status"></span>` +
     `${record.rec ? '<button type="button" class="txt back">还没读完，放回推书</button>' : ''}</div>` +
-    `${book && hasPanel(book) ? `<div class="all">${renderPanelInner(book)}<button type="button" class="shut">收起</button></div>` : ''}`;
+    `${book ? `<div class="all">${recommendation(book, record.rec)}${hasPanel(book) ? renderPanelInner(book, null) : ''}<button type="button" class="shut">收起</button></div>` : ''}`;
 }
 
-export function createEditor({ record, book, save, flush }: EditorOptions): Editor {
+export function createEditor({ record, book, sheet, save, saveScores, flush }: EditorOptions): Editor {
   const element = document.createElement('section');
-  element.className = `panel ed${book ? '' : ' slim'}`;
+  element.className = 'panel ed';
   element.setAttribute('aria-label', record.title);
   element.innerHTML = markup(record, book);
+  element.querySelector('.my')!.after(createScoreChart(shortTitle(record.title), sheet, saveScores));
   const part = <T extends HTMLElement>(selector: string) => element.querySelector<T>(selector)!;
   const big = part('.big');
   const output = part('output');

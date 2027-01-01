@@ -1,8 +1,8 @@
-"""阿毛书屋和 story-brook 的两向同步，各自有变化才写：已读记录写成 library/read.json，main 上的 library/books 发布到网站。
+"""阿毛书屋和 story-brook 的两向同步，各自有变化才写：已读记录写成 library/read.json，main 上的 library/books 和 library/read-ratings.json 发布到网站。
 
-Reads: Firebase RTDB households/<householdId>/libraryRead、GitHub Sami-Wild-Hub/story-brook library/books
+Reads: Firebase RTDB households/<householdId>/libraryRead、GitHub Sami-Wild-Hub/story-brook library/books、library/read-ratings.json
 Writes: GitHub Sami-Wild-Hub/story-brook library/read.json (JSON)、Firebase RTDB households/<householdId>/library（经 ../story-brook 的 publish.py）、
-        scripts/library-published.sha（上次发布的 library/books tree）、scripts/sync-library-read.log（只记提交、发布和失败）
+        scripts/library-published.sha（上次发布的 library/books 和 read-ratings.json 的 sha）、scripts/sync-library-read.log（只记提交、发布和失败）
 """
 
 from __future__ import annotations
@@ -24,12 +24,18 @@ PUBLISH = Path(__file__).resolve().parents[2] / "story-brook" / "library" / "too
 # pythonw has no console, so without this flag every child process would open one.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FIELDS = ("title", "author", "series", "goodreads", "rating", "date", "review", "rec", "cover")
+# A record under this prefix holds her own sub-scores of the book whose id follows, one "Prose 8.5" per line of its review.
+SCORES = "scores--"
 
 
 def render(records: dict[str, dict]) -> str:
     """最近读完的在前；同样的记录总是得到同样的文本。"""
-    ordered = sorted(sorted(records.items()), key=lambda item: item[1].get("date", ""), reverse=True)
+    kept = {key: record for key, record in records.items() if not key.startswith(SCORES)}
+    ordered = sorted(sorted(kept.items()), key=lambda item: item[1].get("date", ""), reverse=True)
     books = [{"id": key, **{field: record[field] for field in FIELDS if field in record}} for key, record in ordered]
+    for book in books:
+        if mine := records.get(SCORES + book["id"]):
+            book["scores"] = {name: float(score) for name, score in (line.rsplit(" ", 1) for line in mine["review"].splitlines())}
     return json.dumps(books, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -58,12 +64,13 @@ def push(text: str, repo: str, branch: str) -> str | None:
 def sync_read(args: argparse.Namespace) -> str | None:
     records = household_node(args.household, "libraryRead").get() or {}
     commit = push(render(records), args.repo, args.branch)
-    return commit and f"{len(records)} books, commit {commit}"
+    return commit and f"{len(records)} records, commit {commit}"
 
 
 def publish_books(args: argparse.Namespace) -> str | None:
-    """library/books 和上次发布的不同才发布；失败不记 sha，下一轮重试。"""
-    current = gh(f"repos/{args.repo}/git/trees/{args.branch}:library/books", "--jq", ".sha")
+    """书卡或已读书的分项评分和上次发布的不同才发布；失败不记 sha，下一轮重试。"""
+    current = gh(f"repos/{args.repo}/git/trees/{args.branch}:library", "--jq",
+                 '[.tree[] | select(.path == "books" or .path == "read-ratings.json") | .sha] | join(" ")')
     if current.returncode:
         raise RuntimeError(current.stderr.strip())
     sha = current.stdout.strip()

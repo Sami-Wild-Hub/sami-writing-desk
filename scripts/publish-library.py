@@ -1,6 +1,6 @@
-"""校验并发布 story-brook 的推书卡片到 FamilyHub RTDB。
+"""校验并发布 story-brook 的推书卡片和已读书的分项评分到 FamilyHub RTDB。
 
-Reads: ../story-brook/library/books/*.json (JSON)
+Reads: ../story-brook/library/books/*.json、library/read-ratings.json (JSON)
 Writes: Firebase RTDB households/<householdId>/library
 """
 
@@ -174,11 +174,33 @@ def load_books(books_dir: Path) -> list[dict]:
     return books
 
 
-def publish_books(books: list[dict], household_id: str) -> str:
+def load_read_ratings(path: Path) -> dict[str, dict]:
+    """没有书卡分项评分的已读书，按阅读记录的 id 给的估计；没有这个文件就是空的。"""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    errors: list[str] = []
+    for key, entry in data.items():
+        if not isinstance(entry, dict) or not isinstance(entry.get("by"), str) or not entry["by"].strip():
+            errors.append(f"{key}: by must name who gave the scores")
+            continue
+        items = entry.get("items")
+        if not isinstance(items, list) or not items or any(
+            not isinstance(i, list) or len(i) != 2 or not isinstance(i[0], str) or not i[0].strip() or not _is_num(i[1]) or not 0 <= i[1] <= 10
+            for i in items
+        ):
+            errors.append(f"{key}: items must be a non-empty list of [dimension, 0..10]")
+    if errors:
+        raise ValueError("\n".join(f"{path.name}: {error}" for error in errors))
+    return {key: {"by": entry["by"], "items": entry["items"]} for key, entry in data.items()}
+
+
+def publish_books(books: list[dict], read_ratings: dict[str, dict], household_id: str) -> str:
     updated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     # RTDB drops empty arrays and nulls, so store the validated book list as one JSON string.
     household_node(household_id, "library").set({
         "books": json.dumps(books, ensure_ascii=False),
+        "readRatings": json.dumps(read_ratings, ensure_ascii=False),
         "updatedAt": updated_at,
     })
     return updated_at
@@ -197,15 +219,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         books = load_books(args.books_dir)
+        read_ratings = load_read_ratings(args.books_dir.parent / "read-ratings.json")
     except (OSError, ValueError) as exc:
         print(f"Validation failed:\n{exc}", file=sys.stderr)
         return 1
 
     if args.dry_run:
-        print(f"Dry run OK: {len(books)} books validated from {args.books_dir}")
+        print(f"Dry run OK: {len(books)} books and {len(read_ratings)} read-book ratings validated from {args.books_dir}")
         return 0
 
-    updated_at = publish_books(books, args.household)
+    updated_at = publish_books(books, read_ratings, args.household)
     print(f"Published {len(books)} books to households/{args.household}/library at {updated_at}")
     return 0
 

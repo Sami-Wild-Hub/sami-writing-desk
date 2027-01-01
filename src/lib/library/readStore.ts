@@ -1,7 +1,8 @@
 // Read records in memory plus the edits still on their way to RTDB.
 // Reads and writes: households/<householdId>/libraryRead, localStorage library-read-pending:<uid>:<id>.
 import { goOffline, goOnline, ref, set, update, type Database } from 'firebase/database';
-import { DISCARDED, type ReadRecord } from './schema.ts';
+import { DISCARDED, SCORES, type ReadRecord } from './schema.ts';
+import { formatScores, parseScores, type Scores } from './scores.ts';
 
 /** null clears a field. */
 export type ReadFields = { [K in keyof ReadRecord]?: ReadRecord[K] | null };
@@ -25,6 +26,7 @@ export class ReadStore {
   readonly records = new Map<string, ReadRecord>();
   /** Deleted recommendations, by record id. */
   readonly discarded = new Map<string, ReadRecord>();
+  private readonly scores = new Map<string, ReadRecord>();
   /** Called whenever the save state of a record changes. */
   onState: (id: string, state: SaveState) => void = () => {};
   private readonly pending = new Map<string, Pending>();
@@ -43,11 +45,27 @@ export class ReadStore {
     document.addEventListener('visibilitychange', this.onHide);
   }
 
-  private shelfOf(id: string) { return id.startsWith(DISCARDED) ? this.discarded : this.records; }
+  private shelfOf(id: string) {
+    if (id.startsWith(DISCARDED)) return this.discarded;
+    return id.startsWith(SCORES) ? this.scores : this.records;
+  }
 
   create(id: string, record: ReadRecord) { this.change(id, { whole: true, fields: record }); }
 
-  remove(id: string) { this.change(id, { whole: true, fields: null }); }
+  /** Her sub-scores of the book go with it. */
+  remove(id: string) {
+    this.change(id, { whole: true, fields: null });
+    if (this.scores.has(SCORES + id)) this.change(SCORES + id, { whole: true, fields: null });
+  }
+
+  /** Her own sub-scores of a read book. */
+  readonly scoresOf = (id: string): Scores => parseScores(this.scores.get(SCORES + id)?.review);
+
+  setScores(id: string, scores: Scores) {
+    const { title, author } = this.records.get(id)!;
+    const fields = Object.keys(scores).length ? { title, author, review: formatScores(scores) } : null;
+    this.change(SCORES + id, { whole: true, fields });
+  }
 
   /** Typing passes a delay, so a review is written when it pauses, not on every key. */
   edit(id: string, fields: ReadFields, delay = 0) {
@@ -65,8 +83,8 @@ export class ReadStore {
 
   /** Titles of the records whose last edit has not reached the database. */
   unsaved(): string[] {
-    return [...this.pending].filter(([, entry]) => entry.state === 'failed')
-      .map(([id, entry]) => this.shelfOf(id).get(id)?.title ?? entry.change.fields?.title ?? '放回推书的书');
+    return [...new Set([...this.pending].filter(([, entry]) => entry.state === 'failed')
+      .map(([id, entry]) => this.shelfOf(id).get(id)?.title ?? this.records.get(id.replace(SCORES, ''))?.title ?? entry.change.fields?.title ?? '放回推书的书'))];
   }
 
   /** Sends the failed edits again; they count as unsaved until the database confirms them. */

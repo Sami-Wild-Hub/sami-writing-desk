@@ -137,13 +137,13 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     `<div class="lib-side"><div class="tags">${tagsHtml}</div><div class="links">${linksHtml}</div></div></article>`;
 }
 
-export function renderPanelInner(book: LibraryBook): string {
+export function renderPanelInner(book: LibraryBook, ratings = book.ratings): string {
   const blurbHtml = book.blurb?.length ? `<h3>简介</h3><div lang="en" class="full">${paragraphs(book.blurb)}</div>` : '';
   const moreHtml = (book.more ?? []).map(([heading, body]) => `<h3>${esc(heading)}</h3>${paragraphs(body)}`).join('');
   const chatsHtml = book.chats?.length
     ? `<h3>原聊天</h3><p>${book.chats.map(([title, id]) => `<a href="https://chatgpt.com/c/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`).join('、')}</p>`
     : '';
-  return `<div class="cols">${blurbHtml}${renderRatings(book.ratings, book.title)}${moreHtml}${chatsHtml}</div>`;
+  return `<div class="cols">${blurbHtml}${renderRatings(ratings, book.title)}${moreHtml}${chatsHtml}</div>`;
 }
 
 /** Only in the opened block, so scrolling past a card cannot mark it by accident. */

@@ -238,3 +238,73 @@ test('a deleted recommendation stays gone, is not a read book, and can be taken 
   await expect(page.locator('.gone')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('every read book has sub-scores that she can change, clear and take back', async ({ page }) => {
+  const errors = watchErrors(page);
+  const db = await stubFirebase(page);
+  // Scored only as the read half of Harbor Ledger's comparison.
+  db.server(`${READ}/goodreads-1000004`, { title: 'Reference Novel', author: 'Ada Quill', date: '2023-05-01' });
+  await page.goto('./library/#read');
+  const chart = page.locator('.ed .scores');
+  const row = (name: string) => chart.locator(`.row[data-name="${name}"]`);
+  const visible = chart.locator('.row:not([hidden]) dt');
+
+  await tile(page, 'Reference Novel').locator('.op').click();
+  await expect(visible).toHaveText(['Prose', 'Plot architecture']);
+  await expect(row('Plot architecture').locator('b')).toHaveText('9');
+  await expect(chart.locator('small')).toHaveText('满分 10，GPT 估计');
+  // Nothing can be dragged until 改分 is on.
+  await expect(chart.locator('input:visible')).toHaveCount(0);
+  await chart.locator('.change').click();
+  await expect(visible).toHaveCount(8);
+  await row('Prose').locator('input').fill('6');
+  await expect(row('Prose').locator('.val')).toHaveText('7.56');
+  await row('Romantic tension').locator('input').fill('9.5');
+  await expect(page.locator('.ed .save')).toHaveText('已保存');
+  await expect.poll(() => db.at(`${READ}/scores--goodreads-1000004`)).toEqual({ title: 'Reference Novel', author: 'Ada Quill', review: 'Prose 6\nRomantic tension 9.5' });
+  // The read record itself, and its review, are untouched.
+  expect(db.at(`${READ}/goodreads-1000004`)).toEqual({ title: 'Reference Novel', author: 'Ada Quill', date: '2023-05-01' });
+  await chart.locator('.change').click();
+  await expect(visible).toHaveText(['Prose', 'Plot architecture', 'Romantic tension']);
+
+  // Her scores survive a reload, are not a read book of their own, and show where the book is compared with.
+  await page.reload();
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书2', '已读4']);
+  await page.locator('.lib-tabs a', { hasText: '推书' }).click();
+  await card(page, 'Harbor Ledger').locator('.tog').click();
+  await expect(page.locator('.panel .rate .ref')).toHaveText(['6', '9']);
+  await page.locator('.lib-tabs a', { hasText: '已读' }).click();
+  await tile(page, 'Reference Novel').locator('.op').click();
+  await expect(chart.locator('small')).toHaveText('满分 10，GPT 估计，你改过');
+  await chart.locator('.change').click();
+  await row('Romantic tension').getByRole('button', { name: '清除' }).click();
+  await row('Prose').getByRole('button', { name: '还原' }).click();
+  await expect(row('Prose').locator('.val')).toHaveText('7.5');
+  await expect.poll(() => db.at(`${READ}/scores--goodreads-1000004`)).toBeNull();
+  await page.locator('.ed .fin').click();
+
+  // A published estimate names who made it; a book without any score can still be scored.
+  await tile(page, 'Lantern Season').locator('.op').click();
+  await expect(chart.locator('small')).toHaveText('满分 10，Claude 估计');
+  await tile(page, 'Quiet Freight').locator('.op').click();
+  await expect(chart.locator('.none')).toBeVisible();
+  await chart.locator('.change').click();
+  await row('Prose').locator('input').fill('8');
+  await expect.poll(() => db.at(`${READ}/scores--goodreads-1000002/review`)).toBe('Prose 8');
+  expect(errors).toEqual([]);
+});
+
+test('sub-scores go with a book that is put back', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/');
+  await finish(page, 'Harbor Ledger');
+  const chart = page.locator('.ed .scores');
+  await expect(chart.locator('.key')).toContainText('Reference Novel（读过）');
+  await chart.locator('.change').click();
+  await chart.locator('.row[data-name="Prose"] input').fill('9');
+  await expect.poll(() => db.at(`${READ}/scores--harbor-ledger/review`)).toBe('Prose 9');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('.back').click();
+  await expect.poll(() => db.at(`${READ}/harbor-ledger`)).toBeNull();
+  await expect.poll(() => db.at(`${READ}/scores--harbor-ledger`)).toBeNull();
+});

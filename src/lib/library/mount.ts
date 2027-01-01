@@ -9,7 +9,7 @@ import {
 import { mountGate } from '../archive/gate.ts';
 import { esc } from '../archive/ui.ts';
 import { ReadStore } from './readStore.ts';
-import { parseLibraryPayload } from './schema.ts';
+import { parseLibraryPayload, parseReadRatings } from './schema.ts';
 import { readShelf } from './shelf.ts';
 import { LibraryView } from './view.ts';
 
@@ -42,7 +42,7 @@ export function mountLibrary(config: Partial<FirebaseConfig>) {
       const shelf = await readShelf(books);
       if (loadedUid !== uid) return;
       const store = new ReadStore(session.database, `${home}/libraryRead`, uid, read.val());
-      const view = new LibraryView(appRoot, books, shelf, store);
+      const view = new LibraryView(appRoot, books, shelf, store, parseReadRatings(library.val()));
       cleanupView = () => { view.dispose(); store.dispose(); };
     } catch (error) {
       if (loadedUid !== uid) return;

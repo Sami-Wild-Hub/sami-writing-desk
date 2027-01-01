@@ -5,7 +5,8 @@ import { createEditor, type Editor } from './editor.ts';
 import { renderCard, renderDiscard, renderDiscarded, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
-import { DISCARDED, isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { DISCARDED, SCORES, isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { ScoreBook, type ReadRatings } from './scores.ts';
 import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
 import { SimilarBooks } from './similar.ts';
 
@@ -49,10 +50,11 @@ export class LibraryView {
   private readonly listeners = new AbortController();
   private opened: Opened | null = null;
   private readonly similar: Promise<SimilarBooks>;
+  private readonly scores: ScoreBook;
   private listWidth = 0;
   private undoTimer = 0;
 
-  constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore) {
+  constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore, estimates: ReadRatings) {
     root.innerHTML = SHELL;
     this.el = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
     this.page = this.el('.lib-page');
@@ -65,12 +67,13 @@ export class LibraryView {
     this.fillNovels();
     this.listen();
     store.onState = (id, state) => {
-      if (this.opened?.recordId === id) this.opened.editor?.showState(state);
+      if (this.opened?.recordId && [this.opened.recordId, SCORES + this.opened.recordId].includes(id)) this.opened.editor?.showState(state);
       this.showUnsaved();
     };
     this.showUnsaved();
     this.showPage();
     this.similar = SimilarBooks.build(books);
+    this.scores = new ScoreBook(books, estimates, store.scoresOf);
   }
 
   dispose() {
@@ -192,7 +195,8 @@ export class LibraryView {
   private putBack() {
     const { recordId, card } = this.opened!;
     const record = this.store.records.get(recordId!);
-    if ((record?.review || record?.rating) && !confirm('放回推书会删掉这本书的评分和评价，确定吗？')) return;
+    const scored = Object.keys(this.store.scoresOf(recordId!)).length > 0;
+    if ((record?.review || record?.rating || scored) && !confirm('放回推书会删掉这本书的评分和评价，确定吗？')) return;
     this.store.remove(recordId!);
     this.close(true);
     if (this.onReadPage) return;
@@ -358,7 +362,7 @@ export class LibraryView {
     panel.dataset.cat = book.category;
     panel.setAttribute('aria-label', book.title);
     const finished = Boolean(this.recordOf(book));
-    panel.innerHTML = `${renderPanelInner(book)}<div class="acts">${renderDone(finished)}${finished ? '' : renderDiscard()}</div><button type="button" class="shut">收起</button>`;
+    panel.innerHTML = `${renderPanelInner(book, this.scores.adjusted(book.ratings, this.store.records))}<div class="acts">${renderDone(finished)}${finished ? '' : renderDiscard()}</div><button type="button" class="shut">收起</button>`;
     void this.similar.then((all) => panel.querySelector('.shut')!.insertAdjacentHTML('beforebegin',
       renderSimilar(all.to(book, this.isOffered), (other) => this.books.indexOf(other))));
     return { kind: 'info', card, panel };
@@ -368,10 +372,13 @@ export class LibraryView {
     const [recordId, record] = this.onReadPage
       ? [card, this.store.records.get(card)!]
       : this.recordOf(this.books[Number(card)])!;
+    const book = this.books.find((item) => isSameBook(record, item));
     const editor = createEditor({
       record,
       // On the recommendation page the card itself is right above.
-      book: this.onReadPage ? this.books.find((book) => isSameBook(record, book)) : undefined,
+      book: this.onReadPage ? book : undefined,
+      sheet: this.scores.sheet(recordId, record, book, this.store.records),
+      saveScores: (mine) => this.store.setScores(recordId, mine),
       save: (fields, delay) => {
         this.store.edit(recordId, fields, delay);
         if (!('rating' in fields)) return;
@@ -419,11 +426,7 @@ export class LibraryView {
     this.listWidth = this.list.clientWidth;
     const cover = host.classList.contains('wide') ? host.offsetWidth / 4 : host.offsetWidth / 2;
     const middle = host.offsetLeft - this.list.offsetLeft + cover;
-    const left = panel.classList.contains('slim')
-      ? Math.max(0, Math.min(middle - panel.offsetWidth / 2, this.listWidth - panel.offsetWidth))
-      : 0;
-    panel.style.marginLeft = `${left}px`;
-    panel.style.setProperty('--x', `${middle - left}px`);
+    panel.style.setProperty('--x', `${middle}px`);
   }
 
   // Phones fire resize whenever the address bar or keyboard moves; touching the block then would

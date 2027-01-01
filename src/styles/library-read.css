@@ -148,9 +148,8 @@
     .wide .ft { padding-left: 0; }
   }
 
-  /* The opened block: her rating and review first, the original recommendation beside them. */
-  .ed { --t: var(--lib-ink); display: grid; grid-template-columns: 300px minmax(0,1fr) minmax(0,1fr); gap: 24px 48px; }
-  .ed.slim { width: min(100%,1180px); grid-template-columns: 300px minmax(0,1fr); }
+  /* The opened block: her rating, review and sub-scores first, the original recommendation below them. */
+  .ed { --t: var(--lib-ink); display: grid; grid-template-columns: 280px minmax(0,1fr) minmax(0,1.1fr); gap: 24px 44px; }
   .lib-grid .ed { margin-top: -4px; }
   .rd-grid .ed { margin-top: 2px; }
   .who h3 { margin: 0 0 6px; font: 600 26px/1.2 Literata,Georgia,serif; text-wrap: balance; }
@@ -206,7 +205,55 @@
     resize: vertical;
     field-sizing: content;
   }
-  .old .why { margin-bottom: 12px; }
+  .old { max-width: 900px; margin-bottom: 22px; }
+
+  /* Her sub-scores: the chart of a recommendation, with sliders on its bars while 改分 is on. */
+  .scores .top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+  .change { flex: none; padding: 5px 18px; font: inherit; font-weight: 500; color: var(--lib-ink); background: none; border: 1px solid var(--lib-line); border-radius: 8px; cursor: pointer; }
+  .change:hover { background: #eef2f3; }
+  .change[aria-pressed=true] { color: #fff; background: var(--lib-ink); border-color: var(--lib-ink); }
+  .scores .none { margin: 0; color: var(--lib-soft); }
+  .scores dl { grid-template-columns: auto minmax(60px,1fr) auto; }
+  .scores.compared dl { grid-template-columns: auto minmax(60px,1fr) auto 2em; }
+  .scores.editing dl { grid-template-columns: auto minmax(60px,1fr) auto 62px; }
+  .scores.editing.compared dl { grid-template-columns: auto minmax(60px,1fr) auto 2em 62px; }
+  .row { display: contents; }
+  .row[hidden] { display: none; }
+  .scores .val { min-width: 2em; white-space: nowrap; }
+  .scores s { margin-right: 8px; font-weight: 400; color: var(--lib-soft); }
+  .scores s:empty,.scores:not(.editing) .undo { display: none; }
+  .undo .txt { padding: 4px 8px; font-size: 14px; font-weight: 400; }
+  .scores.editing .row > * { min-height: 32px; align-content: center; }
+  .scores.editing .track { min-height: 0; }
+  /* The slider is wider than the bar by half a knob on each side, and starts at 1, so the knob's middle is the bar's end. */
+  .track input {
+    --knob: 22px;
+    appearance: none;
+    position: absolute;
+    left: calc(10% - var(--knob)/2);
+    top: 50%;
+    width: calc(90% + var(--knob));
+    height: 36px;
+    margin: -18px 0 0;
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .track input[hidden] { display: none; }
+  .track input::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); border: 3px solid var(--lib-ink); border-radius: 50%; background: #fff; }
+  .track input::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 3px solid var(--lib-ink); border-radius: 50%; background: #fff; }
+  .track input:focus-visible { outline: 3px solid #2b7fa8; border-radius: 8px; }
+  .scores { container-type: inline-size; }
+  /* Too narrow for a bar that half points can be picked on: each slider gets the full width, with its name above it. */
+  @container (max-width: 600px) {
+    .scores.editing dl,.scores.editing.compared dl { display: block; }
+    .scores.editing .row:not([hidden]) { display: grid; grid-template: "name val undo" 34px "bar bar bar" 30px/1fr auto 62px; align-items: center; column-gap: 12px; margin-bottom: 4px; }
+    .scores.editing dt { grid-area: name; }
+    .scores.editing .val { grid-area: val; }
+    .scores.editing .undo { grid-area: undo; }
+    .scores.editing .track { grid-area: bar; margin: 0 11px; }
+    .scores.editing .ref { display: none; }
+  }
   .all { grid-column: 1/-1; padding-top: 22px; border-top: 1px solid var(--lib-line); }
   .end { grid-column: 2/-1; display: flex; align-items: center; gap: 12px; }
   .end .fin {
@@ -264,7 +311,7 @@
 
   @media (max-width: 1500px) {
     .ed { grid-template-columns: 260px minmax(0,1fr); }
-    .old { grid-column: 1/-1; }
+    .scores { grid-column: 2; }
   }
 
   @media (max-width: 760px) {
@@ -288,7 +335,10 @@
     .tt { padding: 4px 14px 12px 0; color: #fff; min-height: 68px; }
     .ft { align-self: center; padding: 8px 14px 8px 0; }
     .say { margin: 0 14px 14px; }
-    .ed,.ed.slim { grid-template-columns: 100%; gap: 22px; }
+    .ed { grid-template-columns: 100%; gap: 22px; }
+    .scores { grid-column: auto; }
+    .change,.undo .txt { min-height: 44px; }
+    .scores.editing .row:not([hidden]) { grid-template-rows: 44px 36px; }
     .end { grid-column: auto; }
     .end .fin { flex: 1; }
     .give { position: relative; }

@@ -166,6 +166,8 @@ const librarySampleBooks = [
   },
 ];
 
+const libraryEstimates = { 'goodreads-1000001': { by: 'Claude', items: [['Prose', 7], ['Readability', 8.5]] } };
+
 const libraryReadSample = {
   'already-finished-book': { title: 'Already Finished Book', author: 'Nora Reed', rating: 4.25, date: '2025-03-08', review: '最后一章 <b>最好</b>。', rec: 'already-finished-book' },
   'goodreads-1000001': { title: 'Lantern Season: A Novel (Tidewater, #2)', author: 'Ida Marsh', series: 'Tidewater #2', goodreads: '1000001', rating: 3, date: '2024-11-02' },
@@ -208,7 +210,7 @@ async function database({ canonical = false } = {}) {
     scope: (book.manifest as Tree).scope,
     version: book.version, imageVersion: book.imageVersion,
   }]));
-  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync, library: { books: JSON.stringify(librarySampleBooks), updatedAt: '2026-12-29T00:00:00Z' }, libraryRead: structuredClone(libraryReadSample) } } } as Tree;
+  return { households: { [stub.householdId]: { members: { [reader.uid]: { email: reader.email } }, settings: { enrollmentOpen: false }, novelArchive: { catalog, books }, outlineSync, library: { books: JSON.stringify(librarySampleBooks), readRatings: JSON.stringify(libraryEstimates), updatedAt: '2026-12-29T00:00:00Z' }, libraryRead: structuredClone(libraryReadSample) } } } as Tree;
 }
 
 /** Stubs Firebase for `page`; returns the database paths the page reads, with `server(path,
