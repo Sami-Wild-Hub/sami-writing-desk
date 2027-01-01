@@ -27,6 +27,9 @@ export async function readShelf(books: LibraryBook[]): Promise<Shelf> {
 
 export const goodreadsId = (book: LibraryBook) => book.links?.Goodreads?.match(/\/book\/show\/(\d+)/)?.[1];
 
+/** Goodreads average and rating count; the book file wins over the sealed snapshot. */
+export const statsOf = (book: LibraryBook, shelf: Shelf) => book.goodreads ?? shelf.stats?.[goodreadsId(book) ?? ''];
+
 // A page count in the book file wins; the sealed snapshot covers books without one.
 export const pagesOf = (book: LibraryBook, shelf: Shelf) => book.pages ?? shelf.pages?.[goodreadsId(book) ?? ''];
 
@@ -45,10 +48,15 @@ export function shelfFilters(books: LibraryBook[], shelf: Shelf): FilterGroup<Li
   return [FILTERS[0], length, { key: '人物关系', get, order }, ...FILTERS.slice(1)];
 }
 
-export function compareBooks(a: LibraryBook, b: LibraryBook, priority: string[]) {
-  const position = (book: LibraryBook) => {
-    const index = priority.indexOf(book.title);
-    return index < 0 ? priority.length : index;
-  };
-  return position(a) - position(b) || (b.recommend ?? -1) - (a.recommend ?? -1);
+const AWARD_POINTS: Record<string, number> = { 获奖: 1, 短名单: 0.5, 提名: 0.5, 长名单: 0.25 };
+
+/**
+ * Default order of the recommendations, 0 to 1: half how strongly the book is recommended, 30% how many
+ * people rated it on Goodreads (log scale, 100 to 1,000,000), 20% awards (each further one adds less).
+ */
+export function rankOf(book: LibraryBook, shelf: Shelf): number {
+  const readers = statsOf(book, shelf)?.[1] ?? 0;
+  const reach = Math.max(0, Math.min(1, (Math.log10(Math.max(1, readers)) - 2) / 4));
+  const points = (book.awards ?? []).reduce((sum, [kind]) => sum + (AWARD_POINTS[kind] ?? 0), 0);
+  return 0.5 * (book.recommend ?? 0) / 5 + 0.3 * reach + 0.2 * (1 - 0.5 ** points);
 }

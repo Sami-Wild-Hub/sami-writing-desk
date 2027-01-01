@@ -7,7 +7,7 @@ import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
 import { DISCARDED, SCORES, isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
 import { ScoreBook, type ReadRatings } from './scores.ts';
-import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
+import { goodreadsId, pagesOf, rankOf, shelfFilters, statsOf, type Shelf } from './shelf.ts';
 import { SimilarBooks } from './similar.ts';
 
 const NOVEL_KEY = 'library-novel';
@@ -310,13 +310,12 @@ export class LibraryView {
   private cardsHtml(): string {
     const matches = this.matcher(this.groups);
     return this.offered.filter((book) => this.inNovel(book) && matches(book))
-      .sort((a, b) => compareBooks(a, b, this.shelf.priority))
+      .sort((a, b) => rankOf(b, this.shelf) - rankOf(a, this.shelf))
       .map((book) => this.cardHtml(book)).join('');
   }
 
   private cardHtml(book: LibraryBook): string {
-    const stats = book.goodreads ?? this.shelf.stats?.[goodreadsId(book) ?? ''];
-    return renderCard(book, this.books.indexOf(book), stats, pagesOf(book, this.shelf));
+    return renderCard(book, this.books.indexOf(book), statsOf(book, this.shelf), pagesOf(book, this.shelf));
   }
 
   private count() {

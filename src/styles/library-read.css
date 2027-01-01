@@ -16,16 +16,16 @@
     padding: 9px 26px;
     font: inherit;
     font-weight: 500;
-    color: var(--lib-ink);
-    background: none;
-    border: 1px solid var(--lib-line);
+    border: 1px solid;
     border-radius: 8px;
     cursor: pointer;
   }
-  .discard { padding: 9px 18px; font-weight: 400; color: var(--lib-soft); }
-  .done:hover,.discard:hover { background: #eef2f3; }
+  .done { color: var(--ok); background: var(--ok-soft); border-color: var(--ok); }
+  .discard { padding: 9px 18px; color: var(--danger); background: var(--danger-soft); border-color: var(--danger); }
+  .done:hover { color: #fff; background: var(--ok); }
+  .discard:hover { color: #fff; background: var(--danger); }
   .done svg { width: 15px; height: 15px; margin-right: 7px; vertical-align: -1.5px; }
-  .done[aria-pressed=true] { color: #fff; background: var(--lib-ink); border-color: var(--lib-ink); }
+  .done[aria-pressed=true] { color: #fff; background: var(--ok); }
 
   /* Deleted recommendations, folded up under the list. */
   .gone { grid-column: 1/-1; padding: 12px 20px; border: 1px solid var(--lib-line); border-radius: 12px; color: var(--lib-soft); }
