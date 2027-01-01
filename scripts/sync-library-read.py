@@ -70,7 +70,7 @@ def publish_books(args: argparse.Namespace) -> str | None:
     if PUBLISHED.exists() and PUBLISHED.read_text(encoding="utf-8") == sha:
         return None
     # python.exe rather than pythonw: git, started by publish.py, inherits its hidden console.
-    result = subprocess.run([Path(sys.executable).with_name("python.exe"), "-X", "utf8", PUBLISH, "--household", args.household],
+    result = subprocess.run([Path(sys.executable).with_name("python.exe"), "-u", "-X", "utf8", PUBLISH, "--household", args.household],
                             capture_output=True, text=True, encoding="utf-8", creationflags=NO_WINDOW)
     if result.returncode:
         raise RuntimeError(f"publish failed\n{result.stderr.strip()}")
