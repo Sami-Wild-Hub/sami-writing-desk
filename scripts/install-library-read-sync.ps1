@@ -19,5 +19,5 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-    -Description 'Commit the library read records to story-brook library/read.json when they changed; log in scripts/sync-library-read.log' -Force | Out-Null
+    -Description 'Sync library read records to story-brook and publish its book cards to the site, each only when changed; log in scripts/sync-library-read.log' -Force | Out-Null
 Get-ScheduledTask -TaskName $name | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime
