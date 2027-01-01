@@ -120,12 +120,12 @@ export class LibraryView {
   }
 
   private recordOf(book: LibraryBook): ReadEntry | undefined {
-    return this.pageRecords().find(([, record]) => isSameBook(record, book));
+    return [...this.store.records].find(([, record]) => isSameBook(record, book));
   }
 
   /** Still worth recommending: neither read nor deleted. */
   private readonly isOffered = (book: LibraryBook) =>
-    !this.recordOf(book) && !this.pageDiscarded().some(([, record]) => isSameBook(record, book));
+    !this.recordOf(book) && ![...this.store.discarded.values()].some((record) => isSameBook(record, book));
 
   private get offered() { return this.books.filter(this.isOffered); }
 
