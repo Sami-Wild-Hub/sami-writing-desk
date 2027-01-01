@@ -19,6 +19,7 @@ CATEGORIES = {"Literary", "类型文学", "Nonfiction"}
 GENDERS = {"♂", "♀", ""}
 AWARD_KINDS = {"获奖", "短名单", "长名单", "提名"}
 ERAS = {"1914 年以前", "1914–1939", "二战时期", "战后至 1960 年代", "1970 年代以后"}
+COMPARE_HEADING = "和你读过的书比（调研补充）"
 TAG_KEYS = ("年代", "地区", "题材")
 THEMES = {
     "金融与银行", "航运与商行", "家业与继承", "婚姻与旧情", "社交与名誉",
@@ -120,8 +121,8 @@ def _validate_book_details(book: dict, errors: list[str]) -> None:
         errors.append("tags.题材 contains unknown theme")
     if not _is_str_list(book.get("reason")) or not book.get("reason"):
         errors.append("reason must be a non-empty list of strings")
-    if not _is_str_list(book.get("blurb")):
-        errors.append("blurb must be a list of strings")
+    if not _is_str_list(book.get("blurb")) or not book.get("blurb"):
+        errors.append("blurb must be a non-empty list of strings")
     if "ratings" in book and book["ratings"] is not None:
         _validate_ratings(book["ratings"], errors)
     more = book.get("more")
@@ -130,8 +131,11 @@ def _validate_book_details(book: dict, errors: list[str]) -> None:
         for m in more
     ):
         errors.append("more must be a list of [heading, paragraphs]")
-    elif any(" | " in text for _, paragraphs in more for text in paragraphs):
-        errors.append("more contains a bare table row; write it as 列名：值；列名：值")
+    else:
+        if any(" | " in text for _, paragraphs in more for text in paragraphs):
+            errors.append("more contains a bare table row; write it as 列名：值；列名：值")
+        if COMPARE_HEADING not in [heading for heading, _ in more]:
+            errors.append(f"more must have a section titled {COMPARE_HEADING}")
     links = book.get("links")
     if not isinstance(links, dict) or any(
         not isinstance(k, str) or not k.strip() or not isinstance(v, str) or not v.startswith("https://")
