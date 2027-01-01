@@ -152,6 +152,15 @@ export const renderDone = (finished: boolean) =>
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 8.5l4 4 8-9"/></svg>' +
   `${finished ? '已读完' : '读完了'}</button>`;
 
+/** Deletes the recommendation; like 读完了 it stays off the card. */
+export const renderDiscard = () => '<button type="button" class="discard">不看了，删掉</button>';
+
+/** The deleted recommendations, folded up under the list. */
+export const renderDiscarded = (entries: [id: string, title: string, author: string][]) => (entries.length
+  ? `<details class="gone"><summary>删掉的书<small>${entries.length} 本</small></summary><ul>${entries.map(([id, title, author]) =>
+    `<li><span><b lang="en">${esc(title)}</b>${esc(author)}</span><button type="button" class="txt restore" data-id="${esc(id)}">放回推书</button></li>`).join('')}</ul></details>`
+  : '');
+
 /** `indexOf` gives the book index that the page uses as a card's key. */
 export function renderSimilar(similar: Similar[], indexOf: (book: LibraryBook) => number): string {
   if (!similar.length) return '';

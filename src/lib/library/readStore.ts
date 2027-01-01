@@ -1,7 +1,7 @@
 // Read records in memory plus the edits still on their way to RTDB.
 // Reads and writes: households/<householdId>/libraryRead, localStorage library-read-pending:<uid>:<id>.
 import { goOffline, goOnline, ref, set, update, type Database } from 'firebase/database';
-import type { ReadRecord } from './schema.ts';
+import { DISCARDED, type ReadRecord } from './schema.ts';
 
 /** null clears a field. */
 export type ReadFields = { [K in keyof ReadRecord]?: ReadRecord[K] | null };
@@ -23,6 +23,8 @@ const merge = (before: Change | undefined, next: Change): Change => (next.whole 
 
 export class ReadStore {
   readonly records = new Map<string, ReadRecord>();
+  /** Deleted recommendations, by record id. */
+  readonly discarded = new Map<string, ReadRecord>();
   /** Called whenever the save state of a record changes. */
   onState: (id: string, state: SaveState) => void = () => {};
   private readonly pending = new Map<string, Pending>();
@@ -31,7 +33,7 @@ export class ReadStore {
   constructor(private readonly database: Database, private readonly path: string, uid: string, raw: unknown) {
     this.prefix = `library-read-pending:${uid}:`;
     for (const [id, record] of Object.entries((raw ?? {}) as Record<string, ReadRecord | null>)) {
-      if (record?.title) this.records.set(id, record);
+      if (record?.title) this.shelfOf(id).set(id, record);
     }
     for (const [id, change] of this.kept()) {
       this.apply(id, change);
@@ -40,6 +42,8 @@ export class ReadStore {
     }
     document.addEventListener('visibilitychange', this.onHide);
   }
+
+  private shelfOf(id: string) { return id.startsWith(DISCARDED) ? this.discarded : this.records; }
 
   create(id: string, record: ReadRecord) { this.change(id, { whole: true, fields: record }); }
 
@@ -62,7 +66,7 @@ export class ReadStore {
   /** Titles of the records whose last edit has not reached the database. */
   unsaved(): string[] {
     return [...this.pending].filter(([, entry]) => entry.state === 'failed')
-      .map(([id, entry]) => this.records.get(id)?.title ?? entry.change.fields?.title ?? '放回推书的书');
+      .map(([id, entry]) => this.shelfOf(id).get(id)?.title ?? entry.change.fields?.title ?? '放回推书的书');
   }
 
   /** Sends the failed edits again; they count as unsaved until the database confirms them. */
@@ -97,8 +101,9 @@ export class ReadStore {
   }
 
   private apply(id: string, { whole, fields }: Change) {
-    if (fields) this.records.set(id, filled({ ...(whole ? {} : this.records.get(id)), ...fields }));
-    else this.records.delete(id);
+    const shelf = this.shelfOf(id);
+    if (fields) shelf.set(id, filled({ ...(whole ? {} : shelf.get(id)), ...fields }));
+    else shelf.delete(id);
   }
 
   private send(id: string) {

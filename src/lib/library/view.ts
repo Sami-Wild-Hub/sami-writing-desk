@@ -2,10 +2,10 @@
 // Reads and writes: localStorage library-novel.
 import { esc } from '../archive/ui.ts';
 import { createEditor, type Editor } from './editor.ts';
-import { renderCard, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
+import { renderCard, renderDiscard, renderDiscarded, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
-import { isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { DISCARDED, isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
 import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
 import { SimilarBooks } from './similar.ts';
 
@@ -21,10 +21,14 @@ const SHELL = `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h
   `<input type="search" id="lib-search" placeholder="书名、作者" aria-label="搜索书名、作者"></header>` +
   `<button type="button" class="lib-ftab" aria-controls="f" aria-expanded="false">筛选<b></b></button>` +
   `<aside class="lib-filters" id="f"></aside><section class="lib-list"></section></div>` +
-  `<div class="lib-unsaved" role="alert" hidden><span></span><button type="button">重试</button></div>`;
+  `<div class="lib-unsaved" role="alert" hidden><span></span><button type="button">重试</button></div>` +
+  `<div class="lib-undo" role="status" hidden><span></span><button type="button">撤销</button></div>`;
 
 /** `card` is the recommendation or tile the block belongs to: a book index, or a record id on the read page. */
 interface Opened { kind: 'info' | 'mine'; card: string; panel: HTMLElement; recordId?: string; editor?: Editor }
+
+/** How long the undo bar stays. */
+const UNDO_TIME = 10_000;
 
 const plain = (text: string) => text.toLowerCase().replace(/’/g, "'");
 
@@ -46,6 +50,7 @@ export class LibraryView {
   private opened: Opened | null = null;
   private readonly similar: Promise<SimilarBooks>;
   private listWidth = 0;
+  private undoTimer = 0;
 
   constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore) {
     root.innerHTML = SHELL;
@@ -68,7 +73,10 @@ export class LibraryView {
     this.similar = SimilarBooks.build(books);
   }
 
-  dispose() { this.listeners.abort(); }
+  dispose() {
+    this.listeners.abort();
+    clearTimeout(this.undoTimer);
+  }
 
   private get onReadPage() { return location.hash === '#read'; }
 
@@ -76,7 +84,11 @@ export class LibraryView {
     return [...this.store.records].find(([, record]) => isSameBook(record, book));
   }
 
-  private get unread() { return this.books.filter((book) => !this.recordOf(book)); }
+  /** Still worth recommending: neither read nor deleted. */
+  private readonly isOffered = (book: LibraryBook) =>
+    !this.recordOf(book) && ![...this.store.discarded.values()].some((record) => isSameBook(record, book));
+
+  private get offered() { return this.books.filter(this.isOffered); }
 
   private readonly inNovel = (book: LibraryBook) =>
     this.novel.value === ALL_NOVELS || (book.novels ?? []).includes(this.novel.value);
@@ -128,6 +140,7 @@ export class LibraryView {
       retry.textContent = '正在重试…';
       this.store.retry();
     });
+    this.el('.lib-undo button').addEventListener('click', () => this.restore(this.el('.lib-undo').dataset.id!));
     window.addEventListener('hashchange', () => this.showPage(), { signal });
     window.addEventListener('resize', () => this.replace(), { signal });
     document.addEventListener('keydown', (event) => {
@@ -138,6 +151,9 @@ export class LibraryView {
   private onListClick(target: Element) {
     if (target.closest('.fin, .shut')) return this.close(true);
     if (target.closest('.back')) return this.putBack();
+    if (target.closest('.discard')) return this.discard();
+    const restore = target.closest<HTMLElement>('.restore');
+    if (restore) return this.restore(restore.dataset.id!);
     if (target.closest('.op')) return this.toggle('mine', target.closest<HTMLElement>('.rd')!.dataset.id!);
     if (target.closest('.done')) {
       const { card } = this.opened!;
@@ -185,6 +201,42 @@ export class LibraryView {
     this.count();
   }
 
+  /** Deletes the opened recommendation; the next card takes its place. */
+  private discard() {
+    const { card } = this.opened!;
+    const { slug, title, author } = this.books[Number(card)];
+    this.drop();
+    const host = this.cardOf(card)!;
+    const neighbour = [host.nextElementSibling, host.previousElementSibling].find((item) => item?.matches('.lib-card')) as HTMLElement | undefined;
+    const id = DISCARDED + slug;
+    this.store.create(id, { title, author, rec: slug });
+    this.drawFilters(true);
+    this.draw();
+    this.focusCard(neighbour?.dataset.i);
+    const undo = this.el('.lib-undo');
+    undo.dataset.id = id;
+    undo.querySelector('span')!.textContent = `已删掉《${title}》，不再推荐`;
+    undo.hidden = false;
+    clearTimeout(this.undoTimer);
+    this.undoTimer = window.setTimeout(() => { undo.hidden = true; }, UNDO_TIME);
+  }
+
+  private restore(id: string) {
+    const record = this.store.discarded.get(id);
+    this.el('.lib-undo').hidden = true;
+    if (!record) return;
+    this.store.remove(id);
+    this.drawFilters(true);
+    this.draw();
+    this.focusCard(String(this.books.findIndex((book) => isSameBook(record, book))));
+  }
+
+  private focusCard(key: string | undefined) {
+    const host = key === undefined ? null : this.cardOf(key);
+    host?.scrollIntoView({ block: 'nearest' });
+    host?.querySelector<HTMLElement>('.op, .tog')?.focus({ preventScroll: true });
+  }
+
   /** A finished recommendation turns ink and shows her own stars; it moves to 已读 when the page is next drawn. */
   private dress(card: HTMLElement) {
     const book = this.books[Number(card.dataset.i)];
@@ -202,6 +254,7 @@ export class LibraryView {
     this.novel.hidden = this.onReadPage;
     this.sort.hidden = !this.onReadPage;
     this.search.value = '';
+    this.el('.lib-undo').hidden = true;
     this.drop();
     this.drawFilters();
     this.draw();
@@ -215,7 +268,7 @@ export class LibraryView {
       const records = [...this.store.records.values()];
       this.filters.innerHTML = renderFilters(records, readFilters(records));
     } else {
-      const books = this.unread.filter(this.inNovel);
+      const books = this.offered.filter(this.inNovel);
       const pairs = this.novel.value === ALL_NOVELS ||
         books.some((book) => this.shelf.priority.includes(book.title) || book.tags?.人物关系?.length);
       this.filters.innerHTML = renderFilters(books, this.groups.filter((group) => pairs || group.key !== '人物关系'));
@@ -237,6 +290,10 @@ export class LibraryView {
     this.list.className = `lib-list ${this.onReadPage ? 'rd-grid' : 'lib-grid'}`;
     this.list.setAttribute('aria-label', this.onReadPage ? '已读列表' : '推书列表');
     this.list.innerHTML = (this.onReadPage ? this.wallHtml() : this.cardsHtml()) || '<p class="lib-empty">没有符合的书</p>';
+    if (!this.onReadPage) {
+      this.list.insertAdjacentHTML('beforeend',
+        renderDiscarded([...this.store.discarded].map(([id, { title, author }]) => [id, title, author])));
+    }
     this.count();
   }
 
@@ -248,7 +305,7 @@ export class LibraryView {
 
   private cardsHtml(): string {
     const matches = this.matcher(this.groups);
-    return this.unread.filter((book) => this.inNovel(book) && matches(book))
+    return this.offered.filter((book) => this.inNovel(book) && matches(book))
       .sort((a, b) => compareBooks(a, b, this.shelf.priority))
       .map((book) => this.cardHtml(book)).join('');
   }
@@ -259,7 +316,7 @@ export class LibraryView {
   }
 
   private count() {
-    this.el('.lib-tabs a[href="#"] b').textContent = String(this.unread.length);
+    this.el('.lib-tabs a[href="#"] b').textContent = String(this.offered.length);
     this.el('.lib-tabs a[href="#read"] b').textContent = String(this.store.records.size);
   }
 
@@ -300,9 +357,10 @@ export class LibraryView {
     panel.className = 'panel';
     panel.dataset.cat = book.category;
     panel.setAttribute('aria-label', book.title);
-    panel.innerHTML = `${renderPanelInner(book)}${renderDone(Boolean(this.recordOf(book)))}<button type="button" class="shut">收起</button>`;
+    const finished = Boolean(this.recordOf(book));
+    panel.innerHTML = `${renderPanelInner(book)}<div class="acts">${renderDone(finished)}${finished ? '' : renderDiscard()}</div><button type="button" class="shut">收起</button>`;
     void this.similar.then((all) => panel.querySelector('.shut')!.insertAdjacentHTML('beforebegin',
-      renderSimilar(all.to(book, (other) => !this.recordOf(other)), (other) => this.books.indexOf(other))));
+      renderSimilar(all.to(book, this.isOffered), (other) => this.books.indexOf(other))));
     return { kind: 'info', card, panel };
   }
 
@@ -347,9 +405,7 @@ export class LibraryView {
       this.draw();
     }
     if (!goBack) return;
-    const host = this.cardOf(card);
-    host?.scrollIntoView({ block: 'nearest' });
-    host?.querySelector<HTMLElement>('.op, .tog')?.focus({ preventScroll: true });
+    this.focusCard(card);
   }
 
   /** Puts the opened block under its card's row, with the pointer below the card. */

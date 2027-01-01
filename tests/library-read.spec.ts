@@ -197,3 +197,44 @@ test('a refused write keeps the words through a reload, and a retry saves them',
   await expect.poll(() => db.at(`${READ}/goodreads-1000002`)).toMatchObject({ review: '先别丢', rating: 1, title: 'Quiet Freight' });
   await expect(page.locator('.lib-unsaved')).toBeHidden();
 });
+
+test('a deleted recommendation stays gone, is not a read book, and can be taken back', async ({ page }) => {
+  const errors = watchErrors(page);
+  const db = await stubFirebase(page);
+  await page.goto('./library/');
+  await page.selectOption('#novel', '全部小说');
+  await expect(card(page, 'Iron Foundry').locator('.discard')).toHaveCount(0);
+  await card(page, 'Iron Foundry').locator('.tog').click();
+  await page.locator('.panel .discard').click();
+  await expect(page.locator('.panel')).toHaveCount(0);
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书1', '已读3']);
+  await expect(page.locator('.lib-undo')).toContainText('已删掉《Iron Foundry》，不再推荐');
+  await expect.poll(() => db.at(`${READ}/discarded--iron-foundry`)).toEqual({ title: 'Iron Foundry', author: 'Martin Hale', rec: 'iron-foundry' });
+
+  await page.locator('.lib-undo button').click();
+  await expect(page.locator('.lib-undo')).toBeHidden();
+  await expect(card(page, 'Iron Foundry')).toHaveCount(1);
+  await expect.poll(() => db.at(`${READ}/discarded--iron-foundry`)).toBeNull();
+
+  await card(page, 'Iron Foundry').locator('.tog').click();
+  await page.locator('.panel .discard').click();
+  await expect.poll(() => db.at(`${READ}/discarded--iron-foundry`)).not.toBeNull();
+  await page.reload();
+  await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
+  // A deleted book is not suggested as a similar one either.
+  await card(page, 'Harbor Ledger').locator('.tog').click();
+  await expect(page.locator('.panel .done')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.locator('.sim')).toHaveCount(0);
+  await page.locator('.lib-tabs a', { hasText: '已读' }).click();
+  await expect(page.locator('.rd h3')).toHaveText(['Already Finished Book', 'Lantern Season', 'Quiet Freight']);
+  await expect(page.locator('.gone')).toHaveCount(0);
+
+  await page.locator('.lib-tabs a', { hasText: '推书' }).click();
+  await page.locator('.gone summary').click();
+  await page.locator('.gone .restore').click();
+  await expect(card(page, 'Iron Foundry')).toHaveCount(1);
+  await expect(page.locator('.gone')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

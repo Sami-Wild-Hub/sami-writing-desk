@@ -11,8 +11,8 @@
   /* A finished recommendation: ink ground, her own stars. */
   .lib-card.finished { --t: var(--lib-ink); --tint: var(--lib-ink); --art: none; }
   .finished .head { color: #fff; }
-  .done {
-    margin-top: 18px;
+  .acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+  .done,.discard {
     padding: 9px 26px;
     font: inherit;
     font-weight: 500;
@@ -22,9 +22,19 @@
     border-radius: 8px;
     cursor: pointer;
   }
-  .done:hover { background: #eef2f3; }
+  .discard { padding: 9px 18px; font-weight: 400; color: var(--lib-soft); }
+  .done:hover,.discard:hover { background: #eef2f3; }
   .done svg { width: 15px; height: 15px; margin-right: 7px; vertical-align: -1.5px; }
   .done[aria-pressed=true] { color: #fff; background: var(--lib-ink); border-color: var(--lib-ink); }
+
+  /* Deleted recommendations, folded up under the list. */
+  .gone { grid-column: 1/-1; padding: 12px 20px; border: 1px solid var(--lib-line); border-radius: 12px; color: var(--lib-soft); }
+  .gone summary { cursor: pointer; }
+  .gone small { margin-left: 8px; font-size: 14px; }
+  .gone ul { margin: 8px 0 0; padding: 0; list-style: none; }
+  .gone li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--lib-line); }
+  .gone b { margin-right: 12px; font: 600 17px/1.5 Literata,Georgia,serif; color: var(--lib-ink); }
+  .gone .txt { flex: none; }
 
   /* The read wall. The line above the tiles is the time (or score) axis; it is labelled where the year changes. */
   .rd-grid {
@@ -232,6 +242,26 @@
   }
   .lib-unsaved button { flex: none; padding: 6px 16px; border: 1px solid #fff; border-radius: 8px; background: none; }
 
+  .lib-undo {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 19;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
+    padding: 10px 12px 10px 20px;
+    border-radius: 10px;
+    background: var(--lib-ink);
+    color: #fff;
+  }
+  .lib-undo[hidden] { display: none; }
+  .lib-undo button { flex: none; padding: 6px 16px; font: inherit; color: inherit; border: 1px solid #fff; border-radius: 8px; background: none; cursor: pointer; }
+
   @media (max-width: 1500px) {
     .ed { grid-template-columns: 260px minmax(0,1fr); }
     .old { grid-column: 1/-1; }
@@ -266,7 +296,7 @@
     .big,.big svg { width: 240px; height: 48px; }
     .give output { font-size: 22px; }
     .give .clr { position: absolute; right: 0; top: -46px; }
-    .tog,.done { min-height: 44px; }
+    .tog,.done,.discard,.restore { min-height: 44px; }
     .lib-unsaved { top: auto; bottom: 12px; width: calc(100vw - 24px); justify-content: space-between; }
     #library-app:has(.lib-unsaved:not([hidden])) .lib-page { padding-bottom: 110px; }
   }

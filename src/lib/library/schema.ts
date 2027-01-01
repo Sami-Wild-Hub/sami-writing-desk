@@ -54,6 +54,9 @@ export interface ReadRecord {
   rec?: string;
 }
 
+/** A record under this id prefix is a recommendation she deleted, not a book she read; it holds only title, author and rec. */
+export const DISCARDED = 'discarded--';
+
 /** Title without its series or subtitle. */
 export const shortTitle = (title: string) => title.split(/: | \[| \(/)[0];
 
