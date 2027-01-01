@@ -133,7 +133,7 @@ const librarySampleBooks = [
     pages: 500,
     goodreads: [4.1, 53210],
     category: '类型文学',
-    novels: ['灰铁之城'],
+    novels: ['everyday research', '灰铁之城'],
     recommend: 3.5,
     cover: 'https://example.com/covers/iron-foundry.jpg',
     awards: [],

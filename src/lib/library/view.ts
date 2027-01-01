@@ -11,6 +11,8 @@ import { SimilarBooks } from './similar.ts';
 
 const NOVEL_KEY = 'library-novel';
 const ALL_NOVELS = '全部小说';
+/** A group in `novels` that is not a novel: it goes after the novels and gets no 《》. */
+const EVERYDAY = 'everyday research';
 
 const SHELL = `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h1>` +
   `<nav class="lib-tabs" aria-label="推书和已读"><a href="#">推书<b></b></a><a href="#read">已读<b></b></a></nav>` +
@@ -80,9 +82,11 @@ export class LibraryView {
     this.novel.value === ALL_NOVELS || (book.novels ?? []).includes(this.novel.value);
 
   private fillNovels() {
-    const names = [...new Set(this.books.flatMap((book) => book.novels ?? [])), ALL_NOVELS];
+    const used = [...new Set(this.books.flatMap((book) => book.novels ?? []))];
+    const novels = used.filter((name) => name !== EVERYDAY);
+    const names = [...novels, ...(used.includes(EVERYDAY) ? [EVERYDAY] : []), ALL_NOVELS];
     this.novel.innerHTML = names
-      .map((name) => `<option value="${esc(name)}">${name === ALL_NOVELS ? name : `《${esc(name)}》`}</option>`).join('');
+      .map((name) => `<option value="${esc(name)}">${novels.includes(name) ? `《${esc(name)}》` : esc(name)}</option>`).join('');
     let saved: string | null = null;
     try { saved = localStorage.getItem(NOVEL_KEY); } catch { /* ignore storage restrictions */ }
     this.novel.value = saved && names.includes(saved) ? saved : names[0];

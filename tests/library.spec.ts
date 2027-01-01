@@ -47,6 +47,13 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await expect(links.first()).toHaveText('Amazon');
   await expect(links.first()).toHaveAttribute('href', 'https://example.com/harbor-ledger');
 
+  // everyday research is not a novel: it is listed after the novels, without 《》, and its books can also belong to a novel.
+  await expect(page.locator('#novel option')).toHaveText(['《潮汐旧约》', '《灰铁之城》', 'everyday research', '全部小说']);
+  await page.selectOption('#novel', 'everyday research');
+  await expect(page.locator('.lib-card h2')).toHaveText(['Iron Foundry']);
+  await page.selectOption('#novel', '灰铁之城');
+  await expect(page.locator('.lib-card')).toHaveCount(2);
+
   // Switch novel to 全部小说 -> shows both unread books, still hides read book, and persists in localStorage.
   await page.selectOption('#novel', '全部小说');
   await expect(page.locator('.lib-card')).toHaveCount(2);
