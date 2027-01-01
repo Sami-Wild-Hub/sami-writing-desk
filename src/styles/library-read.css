@@ -197,7 +197,6 @@
     field-sizing: content;
   }
   .old .why { margin-bottom: 12px; }
-  .old .tog { width: 100%; }
   .all { grid-column: 1/-1; padding-top: 22px; border-top: 1px solid var(--lib-line); }
   .end { grid-column: 2/-1; display: flex; align-items: center; gap: 12px; }
   .end .fin {

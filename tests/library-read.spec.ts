@@ -82,7 +82,6 @@ test('an existing review can be changed, a score and date cleared, beside the or
   await tile(page, 'Already Finished Book').locator('.op').click();
   const editor = page.locator('.panel.ed');
   await expect(editor.locator('.old')).toContainText('推荐度 5 星');
-  await editor.locator('.whole').click();
   await expect(editor.locator('.all')).toContainText('已读样本。');
   await expect(editor.locator('input:checked')).toHaveCount(0);
   await editor.locator('textarea').fill('改过的评价');
@@ -100,6 +99,24 @@ test('an existing review can be changed, a score and date cleared, beside the or
   await editor.locator('.fin').click();
   await expect.poll(() => db.at(`${READ}/already-finished-book`)).toEqual({ title: 'Already Finished Book', author: 'Nora Reed', rec: 'already-finished-book' });
   await expect(tile(page, 'Already Finished Book').locator('time')).toHaveText('没填日期');
+});
+
+test('an imported record finds its card by title and author, and leaves the recommendations', async ({ page }) => {
+  const db = await stubFirebase(page);
+  await page.goto('./library/');
+  await expect(card(page, 'Harbor Ledger')).toHaveCount(1);
+  db.server(`${READ}/goodreads-1000003`, { title: 'Harbor Ledger: A Novel (Tidewater, #1)', author: 'Clara J. Venn', goodreads: '1000003', rating: 4 });
+  await page.reload();
+  await expect(page.locator('.lib-tabs a')).toHaveText(['推书1', '已读4']);
+  await expect(card(page, 'Harbor Ledger')).toHaveCount(0);
+  await page.locator('.lib-tabs a', { hasText: '已读' }).click();
+  await tile(page, 'Harbor Ledger').locator('.op').click();
+  const editor = page.locator('.panel.ed');
+  await expect(editor.locator('.old h4')).toHaveText('适配度4.5 星');
+  await expect(editor.locator('.old .why')).toContainText('写商行账本与旧情交织的样本书。');
+  await expect(editor.locator('.all')).toContainText('A shipping clerk uncovers a secret ledger');
+  // Only a record that came from a recommendation can go back to it.
+  await expect(editor.locator('.back')).toHaveCount(0);
 });
 
 test('a wrong cover is replaced by pasting another https link', async ({ page }) => {

@@ -10,7 +10,7 @@ const STATE_TEXT: Record<SaveState, string> = { saving: '正在保存…', saved
 
 export interface EditorOptions {
   record: ReadRecord;
-  /** The recommended book, shown beside the review. */
+  /** The book's card, shown beside and below the review. */
   book?: LibraryBook;
   save(fields: ReadFields, delay?: number): void;
   /** Sends what is still waiting for a typing pause. */
@@ -19,11 +19,9 @@ export interface EditorOptions {
 
 export interface Editor { element: HTMLElement; showState(state: SaveState): void }
 
-const recommendation = (book: LibraryBook) =>
-  `<div class="old"><h4>当初的推荐${book.recommend ? `<small>推荐度 ${book.recommend} 星</small>` : ''}</h4>` +
-  `<div class="why">${paragraphs(book.reason ?? [])}</div>` +
-  `${hasPanel(book) ? '<button type="button" class="tog whole" aria-expanded="false">看全部推荐内容</button>' : ''}</div>` +
-  `<div class="all" hidden>${renderPanelInner(book)}</div>`;
+const recommendation = (book: LibraryBook, rec: string | undefined) =>
+  `<div class="old"><h4>${rec ? '当初的推荐' : '适配度'}${book.recommend ? `<small>${rec ? '推荐度 ' : ''}${book.recommend} 星</small>` : ''}</h4>` +
+  `<div class="why">${paragraphs(book.reason ?? [])}</div></div>`;
 
 // A score of 1 takes the whole first star, since nothing below 1 can be given.
 const scoreInput = (score: number, current: number | undefined) =>
@@ -39,9 +37,10 @@ function markup(record: ReadRecord, book: LibraryBook | undefined): string {
     `<div class="big">${starFill(record.rating)}${SCORES.map((score) => scoreInput(score, record.rating)).join('')}</div>` +
     `<output></output><button type="button" class="txt clr">清除</button></div></fieldset>` +
     `<label class="lab" for="rv">我的评价</label><textarea id="rv" maxlength="50000" placeholder="想写就写几句">${esc(record.review)}</textarea></div>` +
-    `${book ? recommendation(book) : ''}` +
+    `${book ? recommendation(book, record.rec) : ''}` +
     `<div class="end"><button type="button" class="fin">收起</button><span class="save" role="status"></span>` +
-    `${record.rec ? '<button type="button" class="txt back">还没读完，放回推书</button>' : ''}</div>`;
+    `${record.rec ? '<button type="button" class="txt back">还没读完，放回推书</button>' : ''}</div>` +
+    `${book && hasPanel(book) ? `<div class="all">${renderPanelInner(book)}<button type="button" class="shut">收起</button></div>` : ''}`;
 }
 
 export function createEditor({ record, book, save, flush }: EditorOptions): Editor {

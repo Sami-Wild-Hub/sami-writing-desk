@@ -1,13 +1,10 @@
 // The read wall: one tile per read record, with its filter groups and sort order.
 import { esc } from '../archive/ui.ts';
 import { langOf, starFill, type FilterGroup } from './render.ts';
-import { safeHttps, type ReadRecord } from './schema.ts';
+import { safeHttps, shortTitle, type ReadRecord } from './schema.ts';
 
 export type ReadEntry = [id: string, record: ReadRecord];
 export type ReadSort = 'time' | 'score';
-
-/** Title without its series or subtitle. */
-export const shortTitle = (title: string) => title.split(/: | \[| \(/)[0];
 
 export const scoreHtml = (rating: number | undefined) => (rating
   ? `<span class="stars" role="img" aria-label="我打了 ${rating} 星">${starFill(rating)}</span>${rating}`

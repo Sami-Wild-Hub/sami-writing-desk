@@ -54,6 +54,16 @@ export interface ReadRecord {
   rec?: string;
 }
 
+/** Title without its series or subtitle. */
+export const shortTitle = (title: string) => title.split(/: | \[| \(/)[0];
+
+const bookKey = ({ title, author }: { title: string; author: string }) =>
+  `${shortTitle(title)}|${author.trim().split(/\s+/).at(-1)}`.toLowerCase().replace(/’/g, "'");
+
+/** Imported records carry no `rec`, so they are matched by title and the author's last name. */
+export const isSameBook = (record: ReadRecord, book: LibraryBook) =>
+  (record.rec ? record.rec === book.slug : bookKey(record) === bookKey(book));
+
 export function safeHttps(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {

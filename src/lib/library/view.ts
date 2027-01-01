@@ -5,7 +5,7 @@ import { createEditor, type Editor } from './editor.ts';
 import { renderCard, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
-import { safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
 import { compareBooks, goodreadsId, pagesOf, shelfFilters, type Shelf } from './shelf.ts';
 import { SimilarBooks } from './similar.ts';
 
@@ -73,7 +73,7 @@ export class LibraryView {
   private get onReadPage() { return location.hash === '#read'; }
 
   private recordOf(book: LibraryBook): ReadEntry | undefined {
-    return [...this.store.records].find(([, record]) => record.rec === book.slug);
+    return [...this.store.records].find(([, record]) => isSameBook(record, book));
   }
 
   private get unread() { return this.books.filter((book) => !this.recordOf(book)); }
@@ -138,14 +138,6 @@ export class LibraryView {
   private onListClick(target: Element) {
     if (target.closest('.fin, .shut')) return this.close(true);
     if (target.closest('.back')) return this.putBack();
-    const whole = target.closest('.whole');
-    if (whole) {
-      const all = this.el('.all');
-      all.hidden = !all.hidden;
-      whole.textContent = all.hidden ? '看全部推荐内容' : '收起推荐内容';
-      whole.setAttribute('aria-expanded', String(!all.hidden));
-      return;
-    }
     if (target.closest('.op')) return this.toggle('mine', target.closest<HTMLElement>('.rd')!.dataset.id!);
     if (target.closest('.done')) {
       const { card } = this.opened!;
@@ -321,7 +313,7 @@ export class LibraryView {
     const editor = createEditor({
       record,
       // On the recommendation page the card itself is right above.
-      book: this.onReadPage ? this.books.find((book) => book.slug === record.rec) : undefined,
+      book: this.onReadPage ? this.books.find((book) => isSameBook(record, book)) : undefined,
       save: (fields, delay) => {
         this.store.edit(recordId, fields, delay);
         if (!('rating' in fields)) return;
