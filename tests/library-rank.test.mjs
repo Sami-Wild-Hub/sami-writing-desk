@@ -1,6 +1,7 @@
 // Unit tests for the default order of the recommendations on /library/.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { recordLang } from '../src/lib/library/schema.ts';
 import { rankOf } from '../src/lib/library/shelf.ts';
 
 const shelf = { priority: ['Pinned Before'], pairs: {}, stats: { 77: [4, 1_000_000] } };
@@ -30,4 +31,24 @@ test('Chinese books use Douban rating count on the same scale and weights', () =
   const zhLow = { title: '小众书', language: 'zh', recommend: 4, douban: [9.1, 300], awards: [], links: {} };
   assert.equal(rankOf(zh, shelf), rankOf(en, shelf));
   assert.ok(rankOf(zh, shelf) > rankOf(zhLow, shelf));
+});
+
+test('JJWXC-only books count collections divided by ten; Douban takes precedence when both exist', () => {
+  const jjwxcOnly = { title: '晋江书', language: 'zh', recommend: 4, jjwxc: [9.6, 300_000], awards: [], links: {} };
+  const doubanSame = { title: '豆瓣书', language: 'zh', recommend: 4, douban: [8.7, 30_000], awards: [], links: {} };
+  const both = { title: '双评分', language: 'zh', recommend: 4, douban: [8.7, 3_000], jjwxc: [9.6, 300_000], awards: [], links: {} };
+  const doubanSmall = { title: '小豆瓣', language: 'zh', recommend: 4, douban: [8.7, 3_000], awards: [], links: {} };
+  assert.equal(rankOf(jjwxcOnly, shelf), rankOf(doubanSame, shelf));
+  assert.equal(rankOf(both, shelf), rankOf(doubanSmall, shelf));
+});
+
+test('recordLang follows the matched card language first, then falls back to Chinese characters in title', () => {
+  const books = [
+    { slug: 'zh-ascii', title: 'ASCII Title', author: 'A', language: 'zh' },
+    { slug: 'en-book', title: 'English Book', author: 'B' },
+  ];
+  assert.equal(recordLang({ title: 'ASCII Title', author: 'A', rec: 'zh-ascii' }, books), 'zh');
+  assert.equal(recordLang({ title: 'English Book', author: 'B', rec: 'en-book' }, books), 'en');
+  assert.equal(recordLang({ title: '知否知否', author: '关心则乱' }, books), 'zh');
+  assert.equal(recordLang({ title: 'Lantern Season', author: 'Ida Marsh' }, books), 'en');
 });

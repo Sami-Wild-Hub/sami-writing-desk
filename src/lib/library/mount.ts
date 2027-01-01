@@ -9,7 +9,7 @@ import {
 import { mountGate } from '../archive/gate.ts';
 import { esc } from '../archive/ui.ts';
 import { ReadStore } from './readStore.ts';
-import { parseLibraryPayload, parseReadRatings } from './schema.ts';
+import { bookLang, parseLibraryPayload, parseReadRatings, type LibraryLang } from './schema.ts';
 import { readShelf } from './shelf.ts';
 import { LibraryView } from './view.ts';
 
@@ -21,6 +21,11 @@ export function mountLibrary(config: Partial<FirebaseConfig>) {
     return;
   }
 
+  const lang: LibraryLang = appRoot.dataset.lang === 'zh' ? 'zh' : 'en';
+  const langLinks: Record<LibraryLang, string> = {
+    en: appRoot.dataset.enHref || '/library/',
+    zh: appRoot.dataset.zhHref || '/library/zh/',
+  };
   const session = new FirebaseHouseholdSession(config);
   const updateGate = mountGate(authRoot, session);
   let loadedUid = '';
@@ -38,11 +43,12 @@ export function mountLibrary(config: Partial<FirebaseConfig>) {
     try {
       const home = `households/${config.householdId}`;
       const [library, read] = await Promise.all(['library', 'libraryRead'].map((node) => get(ref(session.database, `${home}/${node}`))));
-      const books = parseLibraryPayload(library.val());
+      const allBooks = parseLibraryPayload(library.val());
+      const books = allBooks.filter((book) => bookLang(book) === lang);
       const shelf = await readShelf(books);
       if (loadedUid !== uid) return;
       const store = new ReadStore(session.database, `${home}/libraryRead`, uid, read.val());
-      const view = new LibraryView(appRoot, books, shelf, store, parseReadRatings(library.val()));
+      const view = new LibraryView(appRoot, books, shelf, store, parseReadRatings(library.val()), { lang, allBooks, langLinks });
       cleanupView = () => { view.dispose(); store.dispose(); };
     } catch (error) {
       if (loadedUid !== uid) return;

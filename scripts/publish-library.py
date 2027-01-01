@@ -102,6 +102,12 @@ def validate_book(book: object, source: str) -> list[str]:
         and isinstance(douban[1], int) and not isinstance(douban[1], bool) and douban[1] > 0
     ):
         errors.append("douban must be [average, rating count]")
+    jjwxc = book.get("jjwxc")
+    if jjwxc is not None and not (
+        isinstance(jjwxc, list) and len(jjwxc) == 2 and _is_num(jjwxc[0]) and 0 < jjwxc[0] <= 10
+        and isinstance(jjwxc[1], int) and not isinstance(jjwxc[1], bool) and jjwxc[1] > 0
+    ):
+        errors.append("jjwxc must be [average, collection count]")
     if book.get("category") not in CATEGORIES:
         errors.append(f"category must be one of {sorted(CATEGORIES)}")
     if not _is_str_list(book.get("novels")):

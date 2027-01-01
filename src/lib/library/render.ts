@@ -33,12 +33,8 @@ export interface FilterGroup<T> {
   order: string[];
 }
 
-export const LANGUAGES = ['中文', '英文'];
-export const languageOf = (book: LibraryBook) => (book.language === 'zh' ? '中文' : '英文');
-
 export const FILTERS: FilterGroup<LibraryBook>[] = [
   { key: '书架', get: (b) => [b.category], order: CATEGORIES },
-  { key: '语言', get: (b) => [languageOf(b)], order: LANGUAGES },
   {
     key: '故事年代',
     get: (b) => b.era ?? [],
@@ -69,6 +65,9 @@ export const wordLengthOf = (words: number) => (words < 200_000 ? 0 : words < 35
 
 export const formatWords = (words: number) =>
   (words >= 10_000 ? `${Number((words / 10_000).toFixed(1))} 万字` : `${words.toLocaleString('en-US')} 字`);
+
+export const formatCollections = (count: number) =>
+  (count >= 10_000 ? `${Number((count / 10_000).toFixed(1))} 万收藏` : `${count.toLocaleString('en-US')} 收藏`);
 
 const STAR_PATH = 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z';
 
@@ -124,16 +123,23 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
     : '<div class="cov cov-empty" aria-hidden="true"></div>';
   const douban = book.douban;
   const doubanUrl = safeHttps(book.links?.豆瓣);
+  const jjwxc = book.jjwxc;
+  const jjwxcUrl = safeHttps(book.links?.晋江);
   const grUrl = safeHttps(book.links?.Goodreads);
   const scoreItem = douban
     ? `<li><span>豆瓣</span>${doubanUrl
       ? `<a href="${esc(doubanUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
         `<strong>${douban[0].toFixed(1)}</strong> ${douban[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a>`
       : `<div><strong>${douban[0].toFixed(1)}</strong> ${douban[1].toLocaleString('en-US')} 人评分 <small>（快照）</small></div>`}</li>`
-    : stats && grUrl
-      ? `<li><span>Goodreads</span><a href="${esc(grUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
-        `<strong>${stats[0].toFixed(2)}</strong> ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
-      : '';
+    : jjwxc
+      ? `<li><span>晋江</span>${jjwxcUrl
+        ? `<a href="${esc(jjwxcUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
+          `<strong>${jjwxc[0].toFixed(1)}</strong> ${esc(formatCollections(jjwxc[1]))} <small>（快照）↗</small></a>`
+        : `<div><strong>${jjwxc[0].toFixed(1)}</strong> ${esc(formatCollections(jjwxc[1]))} <small>（快照）</small></div>`}</li>`
+      : stats && grUrl
+        ? `<li><span>Goodreads</span><a href="${esc(grUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">` +
+          `<strong>${stats[0].toFixed(2)}</strong> ${stats[1].toLocaleString('en-US')} 人评分 <small>（快照）↗</small></a></li>`
+        : '';
   const awards = (book.awards ?? []).map(([kind, text]) =>
     `<li><span class="${kind === '获奖' ? 'win' : ''}">${esc(kind)}</span>${esc(text)}</li>`).join('');
   const awardsHtml = scoreItem || awards ? `<ul class="aw">${scoreItem}${awards}</ul>` : '';

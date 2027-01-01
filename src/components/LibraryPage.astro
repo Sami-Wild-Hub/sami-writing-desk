@@ -2,8 +2,18 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/library.css';
 import '../styles/library-read.css';
+import type { LibraryLang } from '../lib/library/schema.ts';
+
+interface Props {
+  lang: LibraryLang;
+  title: string;
+}
+
+const { lang, title } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const withBase = (path: string) => `${base.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
 ---
-<BaseLayout title="阿毛书屋 · Sami Writing Desk" description="仅家庭成员可访问的推书卡片。" pageClass="library-page">
+<BaseLayout title={title} description="仅家庭成员可访问的推书卡片。" pageClass="library-page">
   <link
     slot="head"
     rel="stylesheet"
@@ -11,7 +21,13 @@ import '../styles/library-read.css';
   />
   <main id="main-content">
     <div id="library-auth" class="gate"></div>
-    <div id="library-app" hidden></div>
+    <div
+      id="library-app"
+      data-lang={lang}
+      data-en-href={withBase('/library/')}
+      data-zh-href={withBase('/library/zh/')}
+      hidden
+    ></div>
   </main>
   <script>
     import { mountLibrary } from '../lib/library/mount.ts';

@@ -8,6 +8,8 @@ export interface LibraryRatings {
   items: [string, number, (number | null)?][];
 }
 
+export type LibraryLang = 'en' | 'zh';
+
 export interface LibraryBook {
   /** File name in story-brook/library/books; read records point at it. */
   slug: string;
@@ -25,6 +27,8 @@ export interface LibraryBook {
   goodreads?: [number, number] | null;
   /** Douban average (10-point scale) and rating count; optional. */
   douban?: [number, number] | null;
+  /** JJWXC average (10-point scale) and collection count; optional. */
+  jjwxc?: [number, number] | null;
   category: string;
   novels: string[];
   recommend: number | null;
@@ -76,6 +80,15 @@ const bookKey = ({ title, author }: { title: string; author: string }) =>
 /** Imported records carry no `rec`, so they are matched by title and the author's last name. */
 export const isSameBook = (record: ReadRecord, book: LibraryBook) =>
   (record.rec ? record.rec === book.slug : bookKey(record) === bookKey(book));
+
+export const bookLang = (book: LibraryBook): LibraryLang => (book.language === 'zh' ? 'zh' : 'en');
+
+/** Matches a read/discarded record to its book card first; otherwise Chinese characters in the title decide. */
+export const recordLang = (record: ReadRecord, books: LibraryBook[]): LibraryLang => {
+  const matched = books.find((book) => isSameBook(record, book));
+  if (matched) return bookLang(matched);
+  return /[\u4e00-\u9fff]/.test(record.title) ? 'zh' : 'en';
+};
 
 export function safeHttps(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;

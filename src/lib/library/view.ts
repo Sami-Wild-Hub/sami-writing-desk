@@ -5,7 +5,7 @@ import { createEditor, type Editor } from './editor.ts';
 import { renderCard, renderDiscard, renderDiscarded, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
 import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
-import { DISCARDED, SCORES, isSameBook, safeHttps, type LibraryBook, type ReadRecord } from './schema.ts';
+import { DISCARDED, SCORES, isSameBook, recordLang, safeHttps, type LibraryBook, type LibraryLang, type ReadRecord } from './schema.ts';
 import { ScoreBook, type ReadRatings } from './scores.ts';
 import { goodreadsId, pagesOf, rankOf, shelfFilters, statsOf, type Shelf } from './shelf.ts';
 import { SimilarBooks } from './similar.ts';
@@ -15,7 +15,18 @@ const ALL_NOVELS = '全部小说';
 /** A group in `novels` that is not a novel: it goes after the novels and gets no 《》. */
 const EVERYDAY = 'everyday research';
 
-const SHELL = `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h1>` +
+export interface LibraryViewOptions {
+  lang: LibraryLang;
+  allBooks: LibraryBook[];
+  langLinks: Record<LibraryLang, string>;
+}
+
+const shellHtml = (lang: LibraryLang, links: Record<LibraryLang, string>) =>
+  `<div class="lib-page"><header class="lib-bar"><h1>阿毛书屋</h1>` +
+  `<nav class="lib-lang" aria-label="中英文书屋">` +
+  `<a href="${esc(links.en)}"${lang === 'en' ? ' aria-current="page"' : ''}>英文</a>` +
+  `<a href="${esc(links.zh)}"${lang === 'zh' ? ' aria-current="page"' : ''}>中文</a>` +
+  `</nav>` +
   `<nav class="lib-tabs" aria-label="推书和已读"><a href="#">推书<b></b></a><a href="#read">已读<b></b></a></nav>` +
   `<select id="novel" aria-label="为哪本小说找书"></select>` +
   `<select id="lib-sort" aria-label="已读怎么排"><option value="time">最近读完的在前</option><option value="score">分数高的在前</option></select>` +
@@ -51,11 +62,22 @@ export class LibraryView {
   private opened: Opened | null = null;
   private readonly similar: Promise<SimilarBooks>;
   private readonly scores: ScoreBook;
+  private readonly lang: LibraryLang;
+  private readonly allBooks: LibraryBook[];
   private listWidth = 0;
   private undoTimer = 0;
 
-  constructor(root: HTMLElement, private readonly books: LibraryBook[], private readonly shelf: Shelf, private readonly store: ReadStore, estimates: ReadRatings) {
-    root.innerHTML = SHELL;
+  constructor(
+    root: HTMLElement,
+    private readonly books: LibraryBook[],
+    private readonly shelf: Shelf,
+    private readonly store: ReadStore,
+    estimates: ReadRatings,
+    options: LibraryViewOptions,
+  ) {
+    this.lang = options.lang;
+    this.allBooks = options.allBooks;
+    root.innerHTML = shellHtml(options.lang, options.langLinks);
     this.el = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
     this.page = this.el('.lib-page');
     this.novel = this.el('#novel');
@@ -83,13 +105,27 @@ export class LibraryView {
 
   private get onReadPage() { return location.hash === '#read'; }
 
+  private readonly belongsHere = (record: ReadRecord) => recordLang(record, this.allBooks) === this.lang;
+
+  private pageRecords(): ReadEntry[] {
+    return [...this.store.records].filter(([, record]) => this.belongsHere(record));
+  }
+
+  private pageRecordsMap(): Map<string, ReadRecord> {
+    return new Map(this.pageRecords());
+  }
+
+  private pageDiscarded(): ReadEntry[] {
+    return [...this.store.discarded].filter(([, record]) => this.belongsHere(record));
+  }
+
   private recordOf(book: LibraryBook): ReadEntry | undefined {
-    return [...this.store.records].find(([, record]) => isSameBook(record, book));
+    return this.pageRecords().find(([, record]) => isSameBook(record, book));
   }
 
   /** Still worth recommending: neither read nor deleted. */
   private readonly isOffered = (book: LibraryBook) =>
-    !this.recordOf(book) && ![...this.store.discarded.values()].some((record) => isSameBook(record, book));
+    !this.recordOf(book) && !this.pageDiscarded().some(([, record]) => isSameBook(record, book));
 
   private get offered() { return this.books.filter(this.isOffered); }
 
@@ -269,7 +305,7 @@ export class LibraryView {
     const keyOf = (input: HTMLInputElement) => `${input.dataset.k}:${input.value}`;
     const checked = keep ? [...this.filters.querySelectorAll<HTMLInputElement>(':checked')].map(keyOf) : [];
     if (this.onReadPage) {
-      const records = [...this.store.records.values()];
+      const records = this.pageRecords().map(([, record]) => record);
       this.filters.innerHTML = renderFilters(records, readFilters(records));
     } else {
       const books = this.offered.filter(this.inNovel);
@@ -293,16 +329,20 @@ export class LibraryView {
     this.drop();
     this.list.className = `lib-list ${this.onReadPage ? 'rd-grid' : 'lib-grid'}`;
     this.list.setAttribute('aria-label', this.onReadPage ? '已读列表' : '推书列表');
-    this.list.innerHTML = (this.onReadPage ? this.wallHtml() : this.cardsHtml()) || '<p class="lib-empty">没有符合的书</p>';
+    const html = this.onReadPage ? this.wallHtml() : this.cardsHtml();
+    const empty = this.onReadPage
+      ? (this.pageRecords().length ? '没有符合的书' : '还没有已读记录')
+      : (this.offered.length ? '没有符合的书' : '还没有推书');
+    this.list.innerHTML = html || `<p class="lib-empty">${empty}</p>`;
     if (!this.onReadPage) {
       this.list.insertAdjacentHTML('beforeend',
-        renderDiscarded([...this.store.discarded].map(([id, { title, author }]) => [id, title, author])));
+        renderDiscarded(this.pageDiscarded().map(([id, { title, author }]) => [id, title, author])));
     }
     this.count();
   }
 
   private wallHtml(): string {
-    const entries = [...this.store.records];
+    const entries = this.pageRecords();
     const matches = this.matcher(readFilters(entries.map(([, record]) => record)));
     return renderWall(entries.filter(([, record]) => matches(record)), this.sort.value as ReadSort);
   }
@@ -320,7 +360,7 @@ export class LibraryView {
 
   private count() {
     this.el('.lib-tabs a[href="#"] b').textContent = String(this.offered.length);
-    this.el('.lib-tabs a[href="#read"] b').textContent = String(this.store.records.size);
+    this.el('.lib-tabs a[href="#read"] b').textContent = String(this.pageRecords().length);
   }
 
   private showUnsaved() {
@@ -361,7 +401,7 @@ export class LibraryView {
     panel.dataset.cat = book.category;
     panel.setAttribute('aria-label', book.title);
     const finished = Boolean(this.recordOf(book));
-    panel.innerHTML = `${renderPanelInner(book, this.scores.adjusted(book.ratings, this.store.records))}<div class="acts">${renderDone(finished)}${finished ? '' : renderDiscard()}</div><button type="button" class="shut">收起</button>`;
+    panel.innerHTML = `${renderPanelInner(book, this.scores.adjusted(book.ratings, this.pageRecordsMap()))}<div class="acts">${renderDone(finished)}${finished ? '' : renderDiscard()}</div><button type="button" class="shut">收起</button>`;
     void this.similar.then((all) => panel.querySelector('.shut')!.insertAdjacentHTML('beforebegin',
       renderSimilar(all.to(book, this.isOffered), (other) => this.books.indexOf(other))));
     return { kind: 'info', card, panel };
@@ -376,7 +416,7 @@ export class LibraryView {
       record,
       // On the recommendation page the card itself is right above.
       book: this.onReadPage ? book : undefined,
-      sheet: this.scores.sheet(recordId, record, book, this.store.records),
+      sheet: this.scores.sheet(recordId, record, book, this.pageRecordsMap()),
       saveScores: (mine) => this.store.setScores(recordId, mine),
       save: (fields, delay) => {
         this.store.edit(recordId, fields, delay);

@@ -34,6 +34,8 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await page.goto('./library/');
   await expect(page.locator('#library-auth')).toBeHidden();
   await expect(page.locator('.lib-bar h1')).toHaveText('阿毛书屋');
+  await expect(page.locator('.lib-lang a')).toHaveText(['英文', '中文']);
+  await expect(page.locator('.lib-lang a[aria-current="page"]')).toHaveText('英文');
   await expect(page.locator('.lib-tabs a')).toHaveText(['推书2', '已读3']);
 
   // Default novel is first novel (潮汐旧约): shows Harbor Ledger, hides Already Finished Book (it has a read record).
@@ -70,9 +72,9 @@ test('signed-in member can filter, search, switch novels with persistence, and t
   await page.locator('#f input[data-k="书架"][value="类型文学"]').uncheck();
   await expect(page.locator('.lib-card')).toHaveCount(2);
 
-  // Filter by 语言 and 篇幅: 280 pages is short, exactly 500 is long, and no book is 中.
-  await expect(page.locator('#f fieldset').nth(1).locator('legend')).toHaveText('语言');
-  await expect(page.locator('#f fieldset').nth(2).locator('legend')).toHaveText('篇幅');
+  // No 语言 filter; 篇幅 follows 书架: 280 pages is short, exactly 500 is long, and no book is 中.
+  await expect(page.locator('#f legend', { hasText: '语言' })).toHaveCount(0);
+  await expect(page.locator('#f fieldset').nth(1).locator('legend')).toHaveText('篇幅');
   const lengths = page.locator('#f input[data-k="篇幅"]');
   await expect(lengths).toHaveCount(2);
   await lengths.nth(0).check();
