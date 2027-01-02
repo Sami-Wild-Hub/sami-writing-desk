@@ -190,12 +190,12 @@ test('on a 390px phone cards stay compact until tapped, show score in head, and 
   const harbor = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Harbor Ledger' }) });
   const foundry = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Iron Foundry' }) });
 
-  // Collapsed: tags, awards, links, and second reason paragraph are hidden; score is in head without placeholder when absent.
+  // Collapsed: the whole reason stays, tags, awards and links are hidden; score is in head without placeholder when absent.
   await expect(harbor.locator('.tags')).toBeHidden();
   await expect(harbor.locator('.aw')).toBeHidden();
   await expect(harbor.locator('.links')).toBeHidden();
-  await expect(harbor.locator('.why p').nth(1)).toBeHidden();
   await expect(harbor.locator('.why p').first()).toBeVisible();
+  await expect(harbor.locator('.why p').nth(1)).toBeVisible();
   await expect(harbor.locator('.score')).toHaveCount(0);
   await expect(foundry.locator('.score')).toBeVisible();
   await expect(foundry.locator('.score strong')).toHaveText('4.10');
