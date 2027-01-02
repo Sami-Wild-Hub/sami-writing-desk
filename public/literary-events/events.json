@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "note": "已同步活动追踪及 Goodreads 已读书目相关作者访谈；个人观看记录统一在 Completed，保留评价、重听次数和收藏标记。新访谈仅核实公开入口，未实际播放。",
   "events": [
     {
@@ -3896,8 +3896,8 @@
       "book": "You Again",
       "isbn": "9780062747587",
       "recorded": false,
-      "status": "官方有 Add to Cart 入口；库存未独立核实；1/2早鸟截止",
-      "checked": "2027-01-01",
+      "status": "官方有 Add to Cart 入口；库存未独立核实；1/2今日早鸟截止",
+      "checked": "2027-01-02",
       "cover": "",
       "bookAuthor": "Debra Jo Immergut",
       "bookRole": "representative",
@@ -3926,7 +3926,7 @@
       "isbn": "9781619026230",
       "recorded": false,
       "status": "官方有 Add to Cart 入口；库存未独立核实；1/6早鸟截止",
-      "checked": "2026-12-31",
+      "checked": "2027-01-02",
       "cover": "",
       "bookAuthor": "Karen E. Bender",
       "bookRole": "representative",
@@ -4018,6 +4018,67 @@
       ],
       "bookSource": "https://groveatlantic.com/book/a-man-of-two-faces/",
       "coverSources": []
+    },
+    {
+      "id": "secrist-international-womens-fiction-2027",
+      "date": "2027-01-17",
+      "time": "1–2:30 PM ET",
+      "title": "International Women's Fiction",
+      "author": "Karen Secrist (discussion leader) × Lisa Ridzén × Bothayna Al-Essa × Claudia Piñeiro × Claire Baglin",
+      "host": "Book Passage",
+      "topic": "reading",
+      "price": "paid",
+      "cost": "US$150",
+      "format": "Zoom；四次（1/17、2/21、3/21、4/18）",
+      "description": "细读英语译本 When the Cranes Fly South、The Book Censor’s Library、Cathedrals、On the Clock，讨论翻译与不同文化背景中的叙事。",
+      "match": "比较父子关系、家庭秘密、宗教与阶级压力如何影响人物选择，以及不同文化的叙述语言。",
+      "replay": "报名者可获限期录像；具体期限未公布",
+      "url": "https://bookpassage.com/event/2027-01-17/international-womens-fiction-karen-secrist-4-meetings",
+      "book": "When the Cranes Fly South",
+      "isbn": "9781804995808",
+      "recorded": false,
+      "status": "有官方报名入口；库存未核实；1/16截止",
+      "checked": "2027-01-02",
+      "cover": "",
+      "bookAuthor": "Lisa Ridzén",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9798217006731"
+      ],
+      "bookSource": "https://www.penguin.co.uk/books/464617/when-the-cranes-fly-south-by-ridzen-lisa/9781804995808",
+      "coverSources": []
+    },
+    {
+      "id": "carlucci-joss-bibliophile-society-2027",
+      "date": "2027-02-03",
+      "time": "7 PM ET；结束时刻未公布",
+      "title": "The Bibliophile Society Book Group",
+      "author": "Julie Carlucci × Lisa Joss (discussion leaders)；Paul Yoon × Min Jin Lee × Tom Drury (featured authors)",
+      "host": "Book Passage",
+      "topic": "reading",
+      "price": "paid",
+      "cost": "US$110",
+      "format": "Zoom；三次（2/3、3/3、4/7）",
+      "description": "细读 Etna、American Hagwon、West of Loveland，讨论写作风格、叙事选择及社会文化背景。",
+      "match": "尤其关注 American Hagwon 的跨国家族关系、经济冲击与长篇叙事结构，比较三位作家的叙述选择。",
+      "replay": "未公布",
+      "url": "https://bookpassage.com/event/2027-02-03/bibliophile-society-book-group-julie-carlucci-and-lisa-joss-3-meetings",
+      "book": "American Hagwon",
+      "isbn": "9781538752036",
+      "recorded": false,
+      "status": "有官方报名入口；库存未核实；2/2截止",
+      "checked": "2027-01-02",
+      "cover": "https://www.hachettebookgroup.com/wp-content/uploads/2026/02/9781538752036.jpg?w=424",
+      "bookAuthor": "Min Jin Lee",
+      "bookRole": "featured",
+      "alternateIsbns": [
+        "9781538752043",
+        "9781538786048"
+      ],
+      "bookSource": "https://www.hachettebookgroup.com/titles/min-jin-lee/american-hagwon/9781538752036/",
+      "coverSources": [
+        "https://www.hachettebookgroup.com/wp-content/uploads/2026/02/9781538752036.jpg?w=424"
+      ]
     }
   ],
   "coverMetadataUpdated": "2026-12-07"
