@@ -43,6 +43,7 @@ interface Opened { kind: 'info' | 'mine'; card: string; panel: HTMLElement; reco
 const UNDO_TIME = 10_000;
 
 const plain = (text: string) => text.toLowerCase().replace(/’/g, "'");
+const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
 
 const today = () => {
   const now = new Date();
@@ -204,7 +205,9 @@ export class LibraryView {
     const sim = target.closest<HTMLElement>('.sim');
     if (sim) return this.visit(sim.dataset.i!);
     const card = target.closest<HTMLElement>('.lib-card');
-    if (card && target.closest('.tog')) this.toggle('info', card.dataset.i!);
+    if (card && (target.closest('.tog') || (isPhone() && !target.closest('a, button')))) {
+      this.toggle('info', card.dataset.i!);
+    }
   }
 
   /** Opens a similar book right after the one it was found from, even when the filters hide it; the next draw restores the order. */
@@ -387,6 +390,7 @@ export class LibraryView {
 
   private toggle(kind: Opened['kind'], card: string) {
     const same = this.opened?.kind === kind && this.opened.card === card;
+    const anchor = !same && kind === 'info' && isPhone() ? this.cardOf(card)?.getBoundingClientRect().top ?? null : null;
     if (this.opened) this.close(same);
     if (same) return;
     const host = this.cardOf(card);
@@ -396,7 +400,8 @@ export class LibraryView {
     button?.setAttribute('aria-expanded', 'true');
     if (kind === 'info') button!.textContent = '收起';
     this.place(host);
-    this.opened.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (anchor !== null) window.scrollBy(0, host.getBoundingClientRect().top - anchor);
+    else this.opened.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   private infoPanel(card: string): Opened {

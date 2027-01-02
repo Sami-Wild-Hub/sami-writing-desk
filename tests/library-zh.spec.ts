@@ -228,3 +228,31 @@ test('empty Chinese page shows empty states without errors', async ({ page }) =>
   await expect(page.locator('.lib-empty')).toHaveText('还没有已读记录');
   expect(errors).toEqual([]);
 });
+
+test('Chinese cards on a 390px phone show Douban and JJWXC scores in head and expand on card tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = watchErrors(page);
+  const db = await stubFirebase(page);
+  await page.route('https://example.com/covers/*', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: COVER_SVG }));
+  db.server(`${HOUSE}/library`, { books: JSON.stringify(mixedBooks), readRatings: '{}', updatedAt: '2027-01-01T00:00:00Z' });
+  db.server(`${HOUSE}/libraryRead`, structuredClone(mixedRead));
+
+  await page.goto('./library/zh/');
+  const changhe = page.locator('.lib-card', { has: page.locator('h2', { hasText: '长河风云' }) });
+  const jinling = page.locator('.lib-card', { has: page.locator('h2', { hasText: '金陵春' }) });
+
+  await expect(changhe.locator('.score strong')).toHaveText('9.6');
+  await expect(changhe.locator('.score small')).toHaveText('晋江 52.5 万收藏');
+  await expect(jinling.locator('.score strong')).toHaveText('8.7');
+  await expect(jinling.locator('.score small')).toHaveText('豆瓣 3 万人');
+  await expect(changhe.locator('.tags')).toBeHidden();
+  await expect(changhe.locator('.links')).toBeHidden();
+
+  await changhe.locator('.why p').first().click();
+  await expect(changhe.locator('.tog')).toHaveText('收起');
+  await expect(changhe.locator('.tags')).toBeVisible();
+  await expect(changhe.locator('.links')).toBeVisible();
+  await expect(changhe.locator('.aw')).toBeHidden();
+  await expect(changhe.locator('.tags')).toBeInViewport();
+  expect(errors).toEqual([]);
+});

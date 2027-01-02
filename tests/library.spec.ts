@@ -178,3 +178,61 @@ test('a similar book opens right after the card it was found from, even when the
   await page.fill('#lib-search', 'Clara');
   await expect(page.locator('.lib-card h2')).toHaveText(['Harbor Ledger']);
 });
+
+test('on a 390px phone cards stay compact until tapped, show score in head, and do not jump past revealed details', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = watchErrors(page);
+  await stubFirebase(page);
+  await page.route('https://example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  await page.goto('./library/');
+  await page.selectOption('#novel', '全部小说');
+
+  const harbor = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Harbor Ledger' }) });
+  const foundry = page.locator('.lib-card', { has: page.locator('h2', { hasText: 'Iron Foundry' }) });
+
+  // Collapsed: tags, awards, links, and second reason paragraph are hidden; score is in head without placeholder when absent.
+  await expect(harbor.locator('.tags')).toBeHidden();
+  await expect(harbor.locator('.aw')).toBeHidden();
+  await expect(harbor.locator('.links')).toBeHidden();
+  await expect(harbor.locator('.why p').nth(1)).toBeHidden();
+  await expect(harbor.locator('.why p').first()).toBeVisible();
+  await expect(harbor.locator('.score')).toHaveCount(0);
+  await expect(foundry.locator('.score')).toBeVisible();
+  await expect(foundry.locator('.score strong')).toHaveText('4.10');
+  await expect(foundry.locator('.score small')).toHaveText('Goodreads 5.3 万人');
+
+  // Toggle arrow has >= 44px hit target and keeps accessible text; header motif is removed.
+  const togBox = await harbor.locator('.tog').boundingBox();
+  expect(togBox!.width).toBeGreaterThanOrEqual(44);
+  expect(togBox!.height).toBeGreaterThanOrEqual(44);
+  await expect(harbor.locator('.tog')).toHaveText('展开');
+  const motif = await harbor.evaluate((card) => getComputedStyle(card, '::before').backgroundImage);
+  expect(motif).toBe('none');
+
+  // Tapping card text expands it without scrolling past the newly revealed details.
+  await harbor.locator('.why p').first().click();
+  await expect(harbor.locator('.tog')).toHaveText('收起');
+  await expect(harbor.locator('.why p').nth(1)).toBeVisible();
+  await expect(harbor.locator('.aw')).toBeVisible();
+  await expect(harbor.locator('.tags')).toBeVisible();
+  await expect(harbor.locator('.links')).toBeVisible();
+  await expect(page.locator('.panel')).toBeVisible();
+  await expect(harbor.locator('.why p').nth(1)).toBeInViewport();
+  await expect(harbor.locator('.aw')).toBeInViewport();
+  await expect(harbor.locator('.tags')).toBeInViewport();
+
+  // Clicking a link inside the card does not toggle (collapse) it.
+  const popupPromise = page.waitForEvent('popup');
+  await harbor.locator('.links a').first().click();
+  const popup = await popupPromise;
+  await popup.close();
+  await expect(harbor.locator('.tog')).toHaveText('收起');
+  await expect(page.locator('.panel')).toBeVisible();
+
+  // Expanding a rated card without awards hides .aw so the score is not repeated.
+  await foundry.locator('h2').click();
+  await expect(foundry.locator('.tog')).toHaveText('收起');
+  await expect(foundry.locator('.aw')).toBeHidden();
+  await expect(foundry.locator('.tags')).toBeVisible();
+  expect(errors).toEqual([]);
+});

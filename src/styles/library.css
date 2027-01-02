@@ -177,6 +177,7 @@ body.library-page {
 }
 .library-page .lib-card .by b { font-weight: 500; margin: 0 14px 0 4px; font-size: 18px; }
 .library-page .lib-card .by .pages { margin-left: 14px; white-space: nowrap; }
+.library-page .lib-card .score { display: none; }
 .library-page .stars {
   display: inline-block;
   position: relative;
@@ -392,21 +393,69 @@ body.library-page {
   .library-page .filters-open::after { content: ""; position: fixed; inset: 0; z-index: 10; background: rgb(20 35 43 / .45); }
   .library-page .lib-bar { gap: 12px; margin-bottom: 18px; }
   .library-page .lib-bar input { width: 100%; }
-  .library-page .lib-card { grid-template: "cov head" auto "side side" auto "body body" auto / 136px 1fr; }
-  .library-page .lib-card .lib-side { padding: 34px 18px 14px; gap: 12px; }
-  .library-page .links { display: flex; flex-wrap: wrap; }
-  .library-page .lib-card .head { padding: 14px 16px 14px 0; min-height: 0; }
-  /* The text sits right on the motif here, so half of the ground is laid back over it. */
-  .library-page .lib-card::before {
-    background: linear-gradient(color-mix(in srgb, var(--tint) 55%, transparent) 0 0), var(--tint) var(--art) no-repeat right top / auto 100%;
+  .library-page .lib-grid { gap: 12px; }
+  .library-page .lib-card {
+    position: relative;
+    grid-template: "cov head" auto "body body" auto "side side" auto / 104px 1fr;
+    cursor: pointer;
   }
-  .library-page .lib-card .cat { font-size: 16px; margin-bottom: 8px; }
-  .library-page .lib-card .by .pages { display: block; margin-left: 0; }
+  .library-page .lib-card::before { background: var(--tint); }
+  .library-page .lib-card .cov { width: 80px; height: 120px; margin: 12px 12px 10px; }
+  .library-page .lib-card .head { padding: 10px 12px 10px 0; min-height: 0; display: flex; flex-direction: column; }
+  .library-page .lib-card .cat { font-size: 14px; margin-bottom: 4px; }
   .library-page .lib-card .stars,
-  .library-page .lib-card .stars svg { width: 90px; height: 18px; }
-  .library-page .lib-card .cov { width: 104px; height: 156px; margin: 16px 16px -20px; }
-  .library-page .lib-card .head h2 { font-size: 24px; }
-  .library-page .lib-card .body { padding: 0 18px 18px; }
+  .library-page .lib-card .stars svg { width: 85px; height: 17px; }
+  .library-page .lib-card .head h2 { font-size: 19px; line-height: 1.2; margin: 0 0 6px; }
+  .library-page .lib-card .meta { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .library-page .lib-card .by { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; }
+  .library-page .lib-card .by b { font-size: 14px; margin: 0 6px 0 3px; }
+  .library-page .lib-card .by .pages { display: block; margin-left: 0; }
+  .library-page .lib-card .score { display: block; flex: none; text-align: right; line-height: 1.1; }
+  .library-page .lib-card .score strong { display: block; font: 700 22px/1.05 Literata, Georgia, serif; }
+  .library-page .lib-card .score small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.2; opacity: .82; white-space: nowrap; }
+  .library-page .lib-card .body { padding: 10px 12px; }
+  .library-page .lib-card .why { margin: 0; padding: 8px 34px 8px 11px; font-size: 14px; line-height: 1.45; }
+  .library-page .lib-card .why p { margin: 0 0 6px; }
+  .library-page .lib-card .why p:last-child { margin-bottom: 0; }
+  .library-page .lib-card:not(:has(.tog[aria-expanded="true"])) .why p:first-child {
+    margin-bottom: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .library-page .lib-card:not(:has(.tog[aria-expanded="true"])) .why p:not(:first-child),
+  .library-page .lib-card:not(:has(.tog[aria-expanded="true"])) .aw,
+  .library-page .lib-card:not(:has(.tog[aria-expanded="true"])) .lib-side { display: none; }
+  .library-page .lib-card:has(.tog[aria-expanded="true"]) .why { padding: 9px 11px; }
+  .library-page .lib-card .aw { order: 2; margin: 10px 0 0; font-size: 13.5px; }
+  .library-page .lib-card .aw .aw-score,
+  .library-page .lib-card .aw:not(:has(li:not(.aw-score))) { display: none; }
+  .library-page .lib-card .lib-side { padding: 0 44px 12px 12px; gap: 10px; min-height: 24px; }
+  .library-page .links { display: flex; flex-wrap: wrap; }
+  .library-page .lib-card .tog {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    text-indent: 200%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .library-page .lib-card .tog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23566770' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5L7 7l5.5-5.5'/%3E%3C/svg%3E") no-repeat center;
+    transition: transform .15s;
+  }
+  .library-page .lib-card .tog[aria-expanded="true"]::after { transform: rotate(180deg); }
   .library-page .panel { padding: 20px 18px; }
   .library-page .shut { display: block; }
   .library-page .cols { columns: auto; }
