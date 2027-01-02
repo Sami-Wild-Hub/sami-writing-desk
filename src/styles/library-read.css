@@ -93,19 +93,8 @@
     object-fit: cover;
     border-radius: 4px;
     box-shadow: 0 5px 14px #0006;
-    background: #d3dbde;
   }
-  .nocov {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 18px 14px;
-    border-top: 10px solid #8fa3ab;
-    color: var(--lib-ink);
-    font: 600 20px/1.22 Literata,Georgia,serif;
-    overflow: hidden;
-  }
-  .nocov i { font: 400 14px/1.4 Literata,Georgia,serif; }
+  .rd img.rcov { background: #d3dbde; }
   .tt { grid-area: tt; padding: 14px 24px 0; }
   .tt h3 { margin: 0 0 3px; font: 600 19px/1.24 Literata,Georgia,serif; text-wrap: balance; }
   .op { all: unset; cursor: pointer; }
@@ -333,8 +322,6 @@
     .op:focus-visible::after,.op[aria-expanded=true]::after { outline-offset: -3px; }
     .sc { padding: 8px 0 0; }
     .rd .rcov { width: 84px; margin: 14px 14px 12px; align-self: start; }
-    .nocov { padding: 9px 8px; font-size: 12px; }
-    .nocov i { font-size: 10px; }
     .tt { padding: 4px 14px 12px 0; color: #fff; min-height: 68px; }
     .ft { align-self: center; padding: 8px 14px 8px 0; }
     .say { margin: 0 14px 14px; }

@@ -2,9 +2,9 @@
 // Reads and writes: localStorage library-novel.
 import { esc } from '../archive/ui.ts';
 import { createEditor, type Editor } from './editor.ts';
-import { renderCard, renderDiscard, renderDiscarded, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, type FilterGroup } from './render.ts';
+import { renderCard, renderDiscard, renderDiscarded, renderDone, renderFilters, renderPanelInner, renderSimilar, shelfLine, textCover, type FilterGroup } from './render.ts';
 import type { ReadStore } from './readStore.ts';
-import { blankCover, readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
+import { readFilters, renderWall, scoreHtml, type ReadEntry, type ReadSort } from './readWall.ts';
 import { DISCARDED, SCORES, isSameBook, recordLang, safeHttps, type LibraryBook, type LibraryLang, type ReadRecord } from './schema.ts';
 import { ScoreBook, type ReadRatings } from './scores.ts';
 import { goodreadsId, pagesOf, rankOf, shelfFilters, statsOf, type Shelf } from './shelf.ts';
@@ -169,9 +169,10 @@ export class LibraryView {
       if (ratio > 0.68) target.style.aspectRatio = String(ratio);
     }, true);
     this.list.addEventListener('error', ({ target }) => {
-      if (!(target instanceof HTMLImageElement) || !target.matches('.rcov')) return;
-      const record = this.store.records.get(target.closest<HTMLElement>('.rd')!.dataset.id!);
-      if (record) target.outerHTML = blankCover(record);
+      if (!(target instanceof HTMLImageElement)) return;
+      const read = target.closest<HTMLElement>('.rd');
+      const item = read ? this.store.records.get(read.dataset.id!) : this.books[Number(target.closest<HTMLElement>('[data-i]')?.dataset.i)];
+      if (item) target.outerHTML = textCover(read ? 'rcov' : target.matches('.cov') ? 'cov' : 'scov', item);
     }, true);
     const retry = this.el<HTMLButtonElement>('.lib-unsaved button');
     retry.addEventListener('click', () => {

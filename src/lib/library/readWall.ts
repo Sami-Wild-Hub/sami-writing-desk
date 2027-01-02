@@ -1,6 +1,6 @@
 // The read wall: one tile per read record, with its filter groups and sort order.
 import { esc } from '../archive/ui.ts';
-import { langOf, starFill, type FilterGroup } from './render.ts';
+import { langOf, starFill, textCover, type FilterGroup } from './render.ts';
 import { safeHttps, shortTitle, type ReadRecord } from './schema.ts';
 
 export type ReadEntry = [id: string, record: ReadRecord];
@@ -27,16 +27,13 @@ export const readFilters = (records: ReadRecord[]): FilterGroup<ReadRecord>[] =>
   { key: '哪年读完', get: (record) => [yearOf(record)], order: [...new Set(records.map(yearOf))].sort().reverse() },
 ];
 
-export const blankCover = (record: ReadRecord) =>
-  `<div class="rcov nocov"${langOf(record.title)}>${esc(shortTitle(record.title))}<i>${esc(record.author)}</i></div>`;
-
 function renderTile([id, record]: ReadEntry, heading: string): string {
   const cover = safeHttps(record.cover);
   const title = shortTitle(record.title);
   const review = record.review?.trim();
   return `<div class="cell${review ? ' wide' : ''}"><div class="rule">${heading}</div>` +
     `<article class="rd" data-id="${esc(id)}"><div class="sc">${scoreHtml(record.rating)}</div>` +
-    `${cover ? `<img class="rcov" src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : blankCover(record)}` +
+    `${cover ? `<img class="rcov" src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : textCover('rcov', record)}` +
     `<div class="tt"><h3${langOf(title)}><button type="button" class="op" aria-expanded="false">${esc(title)}</button></h3><p>${esc(record.author)}</p></div>` +
     `${review ? `<div class="say"><p${langOf(review)}>${esc(review)}</p></div>` : ''}` +
     `<div class="ft"><time>${dayOf(record.date)}</time>${record.rec ? '<span>推书来的</span>' : ''}</div></article></div>`;

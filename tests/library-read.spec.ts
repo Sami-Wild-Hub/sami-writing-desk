@@ -33,6 +33,8 @@ test('the read wall groups by year or score, searches and filters', async ({ pag
   await expect(tile(page, 'Already Finished Book').locator('.say')).toHaveText('最后一章 <b>最好</b>。');
   await expect(tile(page, 'Quiet Freight').locator('.sc')).toHaveText('没打分');
   await expect(page.locator('.rd img')).toHaveCount(0);
+  await expect(tile(page, 'Quiet Freight').locator('.tcov strong')).toHaveText('Quiet Freight');
+  await expect(tile(page, 'Quiet Freight').locator('.tcov em')).toHaveText('Owen Pell');
 
   await page.selectOption('#lib-sort', 'score');
   await expect(page.locator('.rule h2')).toHaveText(['4.25 星1 本', '3 星1 本', '没打分1 本']);

@@ -116,8 +116,8 @@ def validate_book(book: object, source: str) -> list[str]:
     if recommend is not None and not _is_half_star(recommend):
         errors.append("recommend must be null or 1..5 in 0.5 steps")
     cover = book.get("cover")
-    if not isinstance(cover, str) or not cover.startswith("https://"):
-        errors.append("cover must be an https:// URL")
+    if cover != "" and not (isinstance(cover, str) and cover.startswith("https://")):
+        errors.append("cover must be an https:// URL, or an empty string for a text cover")
     _validate_book_details(book, errors)
     return [f"{source}: {err}" for err in errors]
 

@@ -32,6 +32,7 @@ export interface LibraryBook {
   category: string;
   novels: string[];
   recommend: number | null;
+  /** Empty when no image was found; the page then sets a text cover. */
   cover: string;
   awards: [string, string][];
   era: string[];

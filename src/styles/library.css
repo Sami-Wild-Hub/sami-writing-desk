@@ -127,7 +127,27 @@ body.library-page {
   box-shadow: 0 6px 18px rgb(20 35 43 / .28);
   z-index: 1;
 }
-.library-page .lib-card .cov-empty { background: #d3dbde; }
+
+/* A cover of text only; the lettering follows the cover's width, from the read wall down to the similar books. */
+.library-page .tcov {
+  --ground: #2f4a5a;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: var(--ground);
+  color: #f6f0e2;
+  text-align: center;
+}
+.library-page .tcov[data-g="1"] { --ground: #6b3038; }
+.library-page .tcov[data-g="2"] { --ground: #2f5548; }
+.library-page .tcov[data-g="3"] { --ground: #4c3f66; }
+.library-page .tcov[data-g="4"] { --ground: #7a4f2a; }
+.library-page .tcov[data-g="5"] { --ground: #33405f; }
+.library-page .tcov strong { margin: 24cqw 8cqw 0; font: 700 20cqw/1.25 Literata, Georgia, "Songti SC", "Noto Serif SC", serif; text-wrap: balance; }
+.library-page .tcov[lang=en] strong { font-size: 13cqw; overflow-wrap: break-word; }
+.library-page .tcov em { margin: 0 10cqw 12cqw; padding-top: 7cqw; border-top: 1px solid rgb(246 240 226 / .45); font: 400 9cqw/1.35 Literata, Georgia, "Songti SC", "Noto Serif SC", serif; }
 .library-page .lib-card .head {
   grid-area: head;
   z-index: 1;
@@ -285,7 +305,8 @@ body.library-page {
   cursor: pointer;
 }
 .library-page .sim:hover { background: #eef2f3; border-color: var(--t); }
-.library-page .sim :is(img, i) { flex: none; width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: #d3dbde; }
+.library-page .sim :is(img, .scov) { flex: none; width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
+.library-page .sim img { background: #d3dbde; }
 .library-page .sim span { display: block; min-width: 0; }
 .library-page .sim b { font: 600 18px/1.25 Literata, Georgia, serif; }
 .library-page .sim small { display: block; margin-top: 6px; color: var(--lib-soft); font-size: 14px; }
@@ -319,7 +340,7 @@ body.library-page {
 @media (max-width: 1200px) {
   .library-page .sims ul { grid-template-columns: 100%; gap: 10px; }
   .library-page .sim { flex-direction: row; }
-  .library-page .sim :is(img, i) { width: 64px; align-self: start; }
+  .library-page .sim :is(img, .scov) { width: 64px; align-self: start; }
 }
 @media (max-width: 1000px) {
   .library-page .lib-page { grid-template-columns: 200px 1fr; gap: 24px; padding: 24px; }

@@ -1,6 +1,6 @@
 // Pure HTML renderers and filter definitions for the /library/ recommendation cards.
 import { esc } from '../archive/ui.ts';
-import { safeHttps, type LibraryBook, type LibraryRatings } from './schema.ts';
+import { safeHttps, shortTitle, type LibraryBook, type LibraryRatings } from './schema.ts';
 import type { Similar } from './similar.ts';
 
 // Each shelf's ink, tint and motif live in library.css under [data-cat].
@@ -85,6 +85,15 @@ export const starFill = (score: number | null | undefined) =>
 /** Text without Chinese characters is set in the English face. */
 export const langOf = (text: string) => (/[\u4e00-\u9fff]/.test(text) ? '' : ' lang="en"');
 
+const COVER_GROUNDS = 6; // .tcov[data-g] in library.css
+
+/** A cover of text only, for a book without a cover image; the title picks its colour, so a book always looks the same. */
+export function textCover(className: string, { title, author }: { title: string; author: string }): string {
+  const name = shortTitle(title);
+  const ground = [...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % COVER_GROUNDS;
+  return `<div class="${className} tcov" data-g="${ground}" aria-hidden="true"${langOf(name)}><strong>${esc(name)}</strong><em>${esc(author)}</em></div>`;
+}
+
 export const paragraphs = (items: string[]) => items.map((x) => `<p${langOf(x)}>${esc(x)}</p>`).join('');
 
 const clampPct = (value: number) => Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
@@ -120,7 +129,7 @@ export function renderCard(book: LibraryBook, index: number, stats?: [number, nu
   const coverUrl = safeHttps(book.cover);
   const coverHtml = coverUrl
     ? `<img class="cov" src="${esc(coverUrl)}" alt="${esc(book.title)} 封面" referrerpolicy="no-referrer">`
-    : '<div class="cov cov-empty" aria-hidden="true"></div>';
+    : textCover('cov', book);
   const douban = book.douban;
   const doubanUrl = safeHttps(book.links?.豆瓣);
   const jjwxc = book.jjwxc;
@@ -193,7 +202,7 @@ export function renderSimilar(similar: Similar[], indexOf: (book: LibraryBook) =
   const items = similar.map(({ book, why }) => {
     const cover = safeHttps(book.cover);
     return `<li><button type="button" class="sim" data-i="${indexOf(book)}">` +
-      `${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<i></i>'}` +
+      `${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : textCover('scov', book)}` +
       `<span><b${langOf(book.title)}>${esc(book.title)}</b><span>${esc(book.author)}</span><small>${esc(why)}</small></span></button></li>`;
   }).join('');
   return `<section class="sims"><h3>相似的书</h3><ul>${items}</ul></section>`;
