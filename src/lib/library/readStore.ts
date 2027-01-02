@@ -84,7 +84,7 @@ export class ReadStore {
   /** Titles of the records whose last edit has not reached the database. */
   unsaved(): string[] {
     return [...new Set([...this.pending].filter(([, entry]) => entry.state === 'failed')
-      .map(([id, entry]) => this.shelfOf(id).get(id)?.title ?? this.records.get(id.replace(SCORES, ''))?.title ?? entry.change.fields?.title ?? '放回推书的书'))];
+      .map(([id, entry]) => this.shelfOf(id).get(id)?.title ?? this.records.get(id.replace(SCORES, ''))?.title ?? entry.change.fields?.title ?? '移出已读的书'))];
   }
 
   /** Sends the failed edits again; they count as unsaved until the database confirms them. */

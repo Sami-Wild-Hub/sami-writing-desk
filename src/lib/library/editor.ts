@@ -42,7 +42,7 @@ function markup(record: ReadRecord, book: LibraryBook | undefined): string {
     `<output></output><button type="button" class="txt clr">清除</button></div></fieldset>` +
     `<label class="lab" for="rv">我的评价</label><textarea id="rv" maxlength="50000" placeholder="想写就写几句">${esc(record.review)}</textarea></div>` +
     `<div class="end"><button type="button" class="fin">收起</button><span class="save" role="status"></span>` +
-    `${record.rec ? '<button type="button" class="txt back">还没读完，放回推书</button>' : ''}</div>` +
+    `<button type="button" class="txt back">${record.rec ? '还没读完，放回推书' : '没读过，从已读删掉'}</button></div>` +
     `${book ? `<div class="all">${recommendation(book, record.rec)}${hasPanel(book) ? renderPanelInner(book, null) : ''}<button type="button" class="shut">收起</button></div>` : ''}`;
 }
 

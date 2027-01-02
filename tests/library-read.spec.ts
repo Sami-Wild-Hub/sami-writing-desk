@@ -115,8 +115,8 @@ test('an imported record finds its card by title and author, and leaves the reco
   await expect(editor.locator('.old h4')).toHaveText('适配度4.5 星');
   await expect(editor.locator('.old .why')).toContainText('写商行账本与旧情交织的样本书。');
   await expect(editor.locator('.all')).toContainText('A shipping clerk uncovers a secret ledger');
-  // Only a record that came from a recommendation can go back to it.
-  await expect(editor.locator('.back')).toHaveCount(0);
+  // Only a record that came from a recommendation can go back to it; any other is deleted.
+  await expect(editor.locator('.back')).toHaveText('没读过，从已读删掉');
 });
 
 test('a wrong cover is replaced by pasting another https link', async ({ page }) => {
@@ -307,4 +307,29 @@ test('sub-scores go with a book that is put back', async ({ page }) => {
   await page.locator('.back').click();
   await expect.poll(() => db.at(`${READ}/harbor-ledger`)).toBeNull();
   await expect.poll(() => db.at(`${READ}/scores--harbor-ledger`)).toBeNull();
+});
+
+test('a book she never read is deleted from the read wall after asking', async ({ page }) => {
+  const errors = watchErrors(page);
+  const db = await stubFirebase(page);
+  await page.goto('./library/#read');
+  const before = Object.keys(db.at(READ) as object);
+  await tile(page, 'Quiet Freight').locator('.op').click();
+  const remove = page.locator('.panel .back');
+  await expect(remove).toHaveText('没读过，从已读删掉');
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await remove.click();
+  await expect(tile(page, 'Quiet Freight')).toHaveCount(1);
+  expect(Object.keys(db.at(READ) as object)).toEqual(before);
+
+  let asked = '';
+  page.once('dialog', (dialog) => { asked = dialog.message(); return dialog.accept(); });
+  await remove.click();
+  expect(asked).toContain('《Quiet Freight》');
+  await expect(tile(page, 'Quiet Freight')).toHaveCount(0);
+  await expect.poll(() => Object.keys(db.at(READ) as object).length).toBe(before.length - 1);
+  await page.reload();
+  await expect(page.locator('.rd h3')).toHaveText(['Already Finished Book', 'Lantern Season']);
+  expect(errors).toEqual([]);
 });

@@ -232,7 +232,11 @@ export class LibraryView {
     const { recordId, card } = this.opened!;
     const record = this.store.records.get(recordId!);
     const scored = Object.keys(this.store.scoresOf(recordId!)).length > 0;
-    if ((record?.review || record?.rating || scored) && !confirm('放回推书会删掉这本书的评分和评价，确定吗？')) return;
+    // A record that did not come from a recommendation leaves nothing behind to mark again, so it always asks.
+    const question = record?.rec
+      ? '放回推书会删掉这本书的评分和评价，确定吗？'
+      : `从已读删掉《${record?.title}》？评分和评价会一起删掉，不能恢复。`;
+    if ((!record?.rec || record.review || record.rating || scored) && !confirm(question)) return;
     this.store.remove(recordId!);
     this.close(true);
     if (this.onReadPage) return;
